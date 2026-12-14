@@ -2,6 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
+<script>try{var t=localStorage.getItem('lo-tema');if(t)document.documentElement.dataset.theme=t;if(localStorage.getItem('lo-side')==='min')document.documentElement.classList.add('side-min');if(localStorage.getItem('lo-privat')==='1')document.documentElement.classList.add('privat')}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#f5f4fa" media="(prefers-color-scheme: light)">
@@ -23,14 +24,16 @@
 <div class="app" id="app">
   <aside class="side" aria-label="Menu utama">
     <div class="brand">
+      <button type="button" class="burger" data-act="side" aria-label="Ciutkan / lebarkan menu" title="Ciutkan menu ( [ )"><span class="ic" data-ic="menu"></span></button>
       <div class="brand-logo">L</div>
-      <div><b>Life OS</b><span>Asisten pribadi</span></div>
+      <div class="brand-t"><b>Life OS</b><span>Asisten pribadi</span></div>
     </div>
     <nav class="nav" id="nav"></nav>
     <div class="side-foot">
-      <button type="button" class="side-btn" data-act="cmdk"><span class="ic" data-ic="search"></span>Cari &amp; perintah<kbd>Ctrl K</kbd></button>
-      <a class="side-btn" href="https://www.notion.so/436c7cefc4958158815bd1721ea0cb47" target="_blank" rel="noopener"><span class="ic" data-ic="notion"></span>Buka Notion</a>
-      <a class="side-btn" href="/logout"><span class="ic" data-ic="logout"></span>Keluar</a>
+      <button type="button" class="side-btn" data-act="cmdk" title="Cari & perintah (Ctrl K)"><span class="ic" data-ic="search"></span><span class="lbl">Cari &amp; perintah</span><kbd>Ctrl K</kbd></button>
+      <button type="button" class="side-btn" data-act="help" title="Pintasan keyboard (?)"><span class="ic" data-ic="keyboard"></span><span class="lbl">Pintasan keyboard</span><kbd>?</kbd></button>
+      <a class="side-btn" href="https://www.notion.so/436c7cefc4958158815bd1721ea0cb47" target="_blank" rel="noopener" title="Buka Notion"><span class="ic" data-ic="notion"></span><span class="lbl">Buka Notion</span></a>
+      <a class="side-btn" href="/logout" title="Keluar"><span class="ic" data-ic="logout"></span><span class="lbl">Keluar</span></a>
       <div class="sync" id="sync"><i></i><span>Memuat…</span></div>
     </div>
   </aside>
@@ -38,7 +41,7 @@
   <div class="main">
     <header class="top" id="top">
       <div class="top-l">
-        <div class="brand-logo sm only-m">L</div>
+        <button type="button" class="icon-btn only-m" data-act="drawer" aria-label="Buka menu"><span class="ic" data-ic="menu"></span></button>
         <div>
           <h1 id="page-title">Beranda</h1>
           <p id="page-sub" class="muted"></p>
@@ -46,7 +49,9 @@
       </div>
       <div class="top-r">
         <button type="button" class="icon-btn" data-act="cmdk" aria-label="Cari"><span class="ic" data-ic="search"></span></button>
-        <button type="button" class="icon-btn" data-act="refresh" aria-label="Muat ulang data"><span class="ic" data-ic="refresh"></span></button>
+        <button type="button" class="icon-btn" data-act="privat" aria-label="Mode privasi: sembunyikan nominal" title="Sembunyikan nominal (Shift P)"><span class="ic" data-ic="eye"></span></button>
+        <button type="button" class="icon-btn only-d" data-act="tema" aria-label="Ganti tema terang / gelap" title="Tema terang / gelap"><span class="ic" data-ic="moon"></span></button>
+        <button type="button" class="icon-btn" data-act="refresh" aria-label="Sinkronkan sekarang" title="Sinkronkan sekarang"><span class="ic" data-ic="refresh"></span></button>
         <button type="button" class="btn btn-pri only-d" data-act="add"><span class="ic" data-ic="plus"></span>Catat</button>
       </div>
     </header>
@@ -56,6 +61,7 @@
   </div>
 
   <nav class="tabbar" id="tabbar" aria-label="Menu"></nav>
+  <div class="drawer-bg" data-act="drawer"></div>
   <button type="button" class="fab" data-act="add" aria-label="Catat cepat"><span class="ic" data-ic="plus"></span></button>
 </div>
 
@@ -81,5 +87,6 @@
 <script src="d3.min.js"></script>
 <script src="app.js"></script>
 <script src="pages.js"></script>
+<script src="fitur.js"></script>
 </body>
 </html>

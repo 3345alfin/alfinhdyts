@@ -36,6 +36,11 @@ const ICONS = {
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   zap: '<path d="M13 2.5 4.5 13.5H12l-1 8 8.5-11H12z"/>', shield: '<path d="M12 3 4.5 6v6c0 4.5 3.2 7.8 7.5 9 4.3-1.2 7.5-4.5 7.5-9V6z"/><path d="m9 12 2 2 4-4"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>', book: '<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4"/>',
+  menu: '<path d="M4 6.5h16M4 12h16M4 17.5h16"/>', keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M7 14h10"/>',
+  timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5M19 6.5l1.5-1.5"/>', play: '<path d="M7 4.5v15l12.5-7.5z"/>', pause: '<path d="M8 5v14M16 5v14"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', trend: '<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  chevL: '<path d="m15 5-7 7 7 7"/>', chevR: '<path d="m9 5 7 7-7 7"/>', layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+  sunrise: '<path d="M4 18h16M7 18a5 5 0 0 1 10 0M12 4v5M5.6 9.6 7 11M18.4 9.6 17 11M2.5 14h2M19.5 14h2"/>', live: '<circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>',
   dumbbell: '<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>', hand: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10V4.5a1.5 1.5 0 0 1 3 0V11M14 10.5V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7 6 6 0 0 1-5-3l-2.5-4a1.5 1.5 0 0 1 2.5-1.6L8 15"/>',
 };
 function icon(name) { return `<span class="ic">${ICONS[name] ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>` : ''}</span>`; }
@@ -48,9 +53,11 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = new Intl.NumberFormat('id-ID');
-const rp = (n) => (n < 0 ? '−' : '') + 'Rp' + nf.format(Math.round(Math.abs(n || 0)));
+const PRIV = () => document.documentElement.classList.contains('privat');
+const rp = (n) => (n < 0 ? '−' : '') + (PRIV() ? 'Rp •••••' : 'Rp' + nf.format(Math.round(Math.abs(n || 0))));
 function rps(n) {
   const a = Math.abs(n || 0), s = n < 0 ? '−' : '';
+  if (PRIV()) return s + 'Rp •••';
   if (a >= 1e9) return `${s}Rp${(a / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 1 })} M`;
   if (a >= 1e6) return `${s}Rp${(a / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 })} jt`;
   if (a >= 1e4) return `${s}Rp${Math.round(a / 1e3).toLocaleString('id-ID')} rb`;
@@ -91,7 +98,8 @@ const notionUrl = (id) => `https://www.notion.so/${String(id).replace(/-/g, '')}
 
 /* ---------- Data ---------- */
 const DS = ['trx', 'dompet', 'kategori', 'pos', 'tugas', 'proyek', 'konten', 'jurnal', 'tagihan', 'target', 'catatan'];
-const S = { data: Object.fromEntries(DS.map((k) => [k, []])), errors: {}, loaded: false, fetchedAt: null, ver: 0, busy: false };
+const S = { data: Object.fromEntries(DS.map((k) => [k, []])), errors: {}, loaded: false, fetchedAt: null, ver: 0, busy: false,
+  syncedAt: null, fullAt: 0, pending: new Set(), live: 'idle', dirty: false, flash: new Set() };
 const byId = (ds, id) => (id ? S.data[ds].find((r) => r.id === String(id).replace(/-/g, '')) : null);
 
 async function api(path, opt = {}) {
@@ -118,6 +126,8 @@ async function load(fresh) {
       if (d.error) errs[k] = d.error; else S.data[k] = d.rows;
     }
     S.errors = errs; S.loaded = true; S.fetchedAt = new Date(j.fetchedAt); S.ver++;
+    if (fresh || !S.syncedAt) S.syncedAt = j.fetchedAt;
+    if (fresh) S.fullAt = Date.now();
     render();
   } catch (e) {
     S.errors = { _: String(e.message || e) };
@@ -131,8 +141,11 @@ async function load(fresh) {
 function setSync() {
   const el = $('#sync'); if (!el) return;
   const bad = Object.keys(S.errors).length;
-  el.className = 'sync' + (S.busy ? '' : bad ? ' bad' : S.loaded ? ' ok' : '');
-  el.querySelector('span').textContent = S.busy ? 'Menyinkronkan…' : bad ? 'Sebagian gagal dimuat' : S.fetchedAt ? `Sinkron ${pad(S.fetchedAt.getHours())}.${pad(S.fetchedAt.getMinutes())}` : '—';
+  const off = !navigator.onLine;
+  const t = S.syncedAt ? new Date(S.syncedAt) : S.fetchedAt;
+  el.className = 'sync' + (S.busy ? '' : off || bad ? ' bad' : S.loaded ? ' ok live' : '');
+  el.title = 'Sinkron dua arah: perubahan di Notion muncul di sini otomatis (± 20 detik), dan yang diubah di sini langsung tersimpan ke Notion.';
+  el.querySelector('span').textContent = off ? 'Offline · menunggu koneksi' : S.busy ? 'Menyinkronkan…' : bad ? 'Sebagian gagal dimuat' : t ? `Live · ${pad(t.getHours())}.${pad(t.getMinutes())}.${pad(t.getSeconds())}` : '—';
   const al = $('#alert');
   if (bad) {
     const first = Object.entries(S.errors)[0];
@@ -140,6 +153,48 @@ function setSync() {
     al.textContent = `Sebagian data gagal dimuat (${Object.keys(S.errors).filter((k) => k !== '_').join(', ') || 'server'}): ${first[1]}`;
   } else al.hidden = true;
 }
+
+/* ---------- Sinkron dua arah ---------- */
+// Website → Notion: setiap simpan langsung ditulis ke Notion lewat /api.
+// Notion → website: tiap ±20 detik (saat tab terbuka) minta baris yang berubah, lalu digabung.
+// Tiap 4 menit muat penuh agar baris yang dihapus di Notion juga hilang di sini.
+const SYNC_MS = 20000, FULL_MS = 4 * 60000;
+let syncing = false;
+function userBusy() {
+  const a = document.activeElement;
+  return !$('#sheet').hidden || !$('#cmdk').hidden || (a && a.matches && a.matches('input,textarea,select') && a.closest('#view')) || document.body.classList.contains('dragging');
+}
+async function syncDelta() {
+  if (syncing || !S.loaded || document.hidden || !navigator.onLine) return;
+  if (Date.now() - S.fullAt > FULL_MS && !userBusy()) { S.fullAt = Date.now(); return load(true); }
+  syncing = true;
+  try {
+    const since = new Date(new Date(S.syncedAt || Date.now()).getTime() - 120000).toISOString();
+    const j = await api(`/api/delta?since=${encodeURIComponent(since)}`);
+    let n = 0;
+    for (const k of DS) {
+      const d = j.datasets[k]; if (!d || d.error) continue;
+      for (const row of d.rows) {
+        if (S.pending.has(row.id)) continue;
+        const arr = S.data[k], i = arr.findIndex((r) => r.id === row.id);
+        if (i >= 0) {
+          const { _e: a, ...x } = arr[i], { _e: b, ...y } = row;
+          if (JSON.stringify(x) === JSON.stringify(y)) { arr[i]._e = row._e; continue; }
+          arr[i] = row;
+        } else arr.unshift(row);
+        if (k === 'trx') arr.sort(by((t) => t.tanggal || '', -1));
+        S.flash.add(row.id); n++;
+      }
+    }
+    S.syncedAt = j.now; S.errors = {};
+    if (n) { S.ver++; if (userBusy()) S.dirty = true; else render(); toast(`${n} perubahan dari Notion diterapkan`); }
+  } catch (e) { /* diam; dicoba lagi pada putaran berikutnya */ }
+  finally { syncing = false; setSync(); }
+}
+setInterval(syncDelta, SYNC_MS);
+setInterval(() => { if (S.dirty && !userBusy()) { S.dirty = false; render(); } setSync(); }, 1500);
+window.addEventListener('online', () => { setSync(); syncDelta(); });
+window.addEventListener('offline', setSync);
 
 /* ---------- Perhitungan ---------- */
 let CALC = null, CALC_VER = -1;
@@ -219,11 +274,14 @@ function calc() {
 
 /* ---------- Navigasi ---------- */
 const ROUTES = {
-  beranda: { title: 'Beranda', icon: 'home', short: 'Beranda' },
-  finansial: { title: 'Finansial', icon: 'wallet', short: 'Uang', tabs: [['ringkasan', 'Ringkasan'], ['transaksi', 'Transaksi'], ['pemasukan', 'Pemasukan'], ['pengeluaran', 'Pengeluaran'], ['tabungan', 'Tabungan'], ['langganan', 'Langganan & Tagihan'], ['anggaran', 'Anggaran'], ['dompet', 'Dompet']] },
-  pekerjaan: { title: 'Pekerjaan', icon: 'work', short: 'Kerja', tabs: [['todo', 'To-do'], ['proyek', 'Proyek'], ['konten', 'Konten Media'], ['target', 'Target']] },
-  catatan: { title: 'Catatan & Jurnal', icon: 'note', short: 'Catatan', tabs: [['catatan', 'Catatan'], ['jurnal', 'Jurnal & Kebiasaan']] },
-  asisten: { title: 'Asisten', icon: 'bot', short: 'Asisten', tabs: [['otomatis', 'Otomatisasi'], ['cek', 'Perlu dicek'], ['coba', 'Coba pembaca']] },
+  beranda: { title: 'Beranda', icon: 'home', short: 'Beranda', sec: 'Utama', tab: 1, key: 'b' },
+  hariini: { title: 'Hari Ini', icon: 'sunrise', short: 'Hari Ini', tab: 1, key: 'h', tabs: [['rencana', 'Rencana hari'], ['fokus', 'Mode fokus'], ['tutup', 'Tutup hari']] },
+  kalender: { title: 'Kalender', icon: 'calendar', short: 'Kalender', key: 'k' },
+  finansial: { title: 'Finansial', icon: 'wallet', short: 'Uang', sec: 'Kelola', tab: 1, key: 'f', tabs: [['ringkasan', 'Ringkasan'], ['transaksi', 'Transaksi'], ['pemasukan', 'Pemasukan'], ['pengeluaran', 'Pengeluaran'], ['tabungan', 'Tabungan'], ['langganan', 'Langganan & Tagihan'], ['anggaran', 'Anggaran'], ['dompet', 'Dompet']] },
+  pekerjaan: { title: 'Pekerjaan', icon: 'work', short: 'Kerja', tab: 1, key: 'p', tabs: [['todo', 'To-do'], ['proyek', 'Proyek'], ['konten', 'Konten Media'], ['target', 'Target']] },
+  catatan: { title: 'Catatan & Jurnal', icon: 'note', short: 'Catatan', key: 'c', tabs: [['catatan', 'Catatan'], ['jurnal', 'Jurnal & Kebiasaan']] },
+  insight: { title: 'Insight', icon: 'trend', short: 'Insight', sec: 'Cerdas', key: 'i', tabs: [['keuangan', 'Keuangan & prakiraan'], ['produktivitas', 'Produktivitas'], ['review', 'Review mingguan']] },
+  asisten: { title: 'Asisten', icon: 'bot', short: 'Asisten', key: 'a', tabs: [['otomatis', 'Otomatisasi'], ['cek', 'Perlu dicek'], ['coba', 'Coba pembaca']] },
 };
 const PAGES = {}; // diisi pages.js: PAGES['finansial/transaksi'] = { title, sub, render(), after() }
 const VIEW_STATE = {}; // filter per halaman
@@ -241,16 +299,18 @@ function renderNav() {
   const c = S.loaded ? calc() : null;
   const badge = (k) => {
     if (!c) return '';
-    const n = k === 'pekerjaan' ? c.overdue.length + c.dueToday.length : k === 'asisten' ? c.review.length : k === 'finansial' ? c.billsSoon.filter((b) => b.sisa <= 3).length : 0;
+    const n = k === 'pekerjaan' || k === 'hariini' ? c.overdue.length + c.dueToday.length : k === 'asisten' ? c.review.length : k === 'finansial' ? c.billsSoon.filter((b) => b.sisa <= 3).length : 0;
     return n ? `<span class="badge">${n}</span>` : '';
   };
   let html = '';
   for (const [k, v] of Object.entries(ROUTES)) {
-    html += `<a href="#/${k}" ${k === r ? 'aria-current="page"' : ''}>${icon(v.icon)}${esc(v.title)}${badge(k)}</a>`;
+    if (v.sec) html += `<div class="nav-sec">${esc(v.sec)}</div>`;
+    html += `<a href="#/${k}" title="${esc(v.title)} (G lalu ${v.key.toUpperCase()})" ${k === r ? 'aria-current="page"' : ''}>${icon(v.icon)}<span class="lbl">${esc(v.title)}</span>${badge(k)}</a>`;
     if (k === r && v.tabs) for (const [tk, tl] of v.tabs) html += `<a class="sub" href="#/${k}/${tk}" ${tk === t ? 'aria-current="page"' : ''}>${esc(tl)}</a>`;
   }
   $('#nav').innerHTML = html;
-  $('#tabbar').innerHTML = Object.entries(ROUTES).map(([k, v]) => `<a href="#/${k}" ${k === r ? 'aria-current="page"' : ''}>${icon(v.icon)}${esc(v.short)}${badge(k)}</a>`).join('');
+  $('#tabbar').innerHTML = Object.entries(ROUTES).filter(([, v]) => v.tab).map(([k, v]) => `<a href="#/${k}" ${k === r ? 'aria-current="page"' : ''}>${icon(v.icon)}${esc(v.short)}${badge(k)}</a>`).join('')
+    + `<button type="button" data-act="drawer" class="${ROUTES[r].tab ? '' : 'on'}">${icon('menu')}Lainnya</button>`;
   const tabs = ROUTES[r].tabs;
   const tb = $('#tabs');
   if (tabs) {
@@ -275,6 +335,8 @@ function render() {
   try { view.innerHTML = page ? page.render() : '<div class="empty">Halaman belum ada.</div>'; if (page && page.after) page.after(view); }
   catch (e) { console.error(e); view.innerHTML = `<div class="card empty"><b>Halaman gagal ditampilkan</b>${esc(e.message)}</div>`; }
   hydrateIcons(view);
+  if (S.flash.size) { for (const id of S.flash) view.querySelectorAll(`[data-id="${id}"]`).forEach((el) => { const r = el.closest('.row,.kcard,.cal-chip,.tl,.card') || el; r.classList.add('flash'); }); S.flash.clear(); }
+  if (window.AFTER_RENDER) window.AFTER_RENDER(view);
 }
 
 function skeleton() {
@@ -403,12 +465,24 @@ function chartDonut(el, items, total, centerLabel) {
 }
 
 /* ---------- Toast ---------- */
-function toast(msg, bad) {
+function toast(msg, bad, action) {
   const el = document.createElement('div');
   el.className = 'toast' + (bad ? ' bad' : '');
-  el.textContent = msg;
+  const t = document.createElement('span'); t.textContent = msg; el.appendChild(t);
+  if (action) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-act'; b.textContent = action.label;
+    b.onclick = () => { el.remove(); action.fn(); }; el.appendChild(b);
+  }
   $('#toasts').appendChild(el);
-  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(() => el.remove(), 320); }, bad ? 6000 : 2800);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(() => el.remove(), 320); }, bad ? 6000 : action ? 7000 : 2800);
+}
+// Urungkan (Ctrl+Z): menyimpan satu langkah terakhir.
+let UNDO = null;
+function setUndo(label, fn) { UNDO = { label, fn }; }
+async function runUndo() {
+  if (!UNDO) { toast('Tidak ada yang bisa diurungkan'); return; }
+  const u = UNDO; UNDO = null;
+  try { await u.fn(); toast(`Diurungkan: ${u.label}`); } catch (e) { toast(e.message, true); }
 }
 
 /* ---------- Lembar & formulir ---------- */
@@ -538,7 +612,7 @@ function openSheet(title, html, after) {
   hydrateIcons($('#sheet'));
   if (after) after($('#sheet-body'));
 }
-function closeSheet() { $('#sheet').hidden = true; document.body.style.overflow = ''; SHEET = null; }
+function closeSheet() { $('#sheet').hidden = true; document.body.style.overflow = ''; SHEET = null; if (S.dirty) { S.dirty = false; render(); } }
 
 function fieldHtml(f, v) {
   if (f.show && !f.show(v)) return '';
@@ -625,6 +699,8 @@ async function saveForm(form) {
     const j = row.id ? await api(`/api/${ds}/${row.id}`, { method: 'PATCH', body: payload }) : await api(`/api/${ds}`, { method: 'POST', body: payload });
     upsert(ds, j.row);
     closeSheet();
+    if (!row.id) setUndo('data baru', async () => { await api(`/api/${ds}/${j.row.id}`, { method: 'DELETE' }); S.data[ds] = S.data[ds].filter((r) => r.id !== j.row.id); S.ver++; render(); });
+    else { const prev = Object.fromEntries(Object.keys(payload).map((k) => [k, row[k] ?? null])); setUndo('perubahan', () => quickPatch(ds, row.id, prev, null, true)); }
     toast(row.id ? 'Tersimpan ke Notion ✓' : ds === 'trx' ? `${v.jenis} ${rp(v.jumlah)} tercatat ✓` : 'Ditambahkan ke Notion ✓');
   } catch (e) { toast(e.message, true); btn.disabled = false; }
 }
@@ -637,12 +713,22 @@ function upsert(ds, row) {
   S.ver++; render();
 }
 
-async function quickPatch(ds, id, fields, msg) {
+async function quickPatch(ds, id, fields, msg, noUndo) {
   const row = byId(ds, id); if (!row) return;
   const before = { ...row };
+  const prev = Object.fromEntries(Object.keys(fields).map((k) => [k, before[k] ?? null]));
   Object.assign(row, fields); S.ver++; render();
-  try { const j = await api(`/api/${ds}/${id}`, { method: 'PATCH', body: fields }); upsert(ds, j.row); if (msg) toast(msg); }
+  S.pending.add(row.id);
+  try {
+    const j = await api(`/api/${ds}/${id}`, { method: 'PATCH', body: fields }); upsert(ds, j.row);
+    if (!noUndo) {
+      const undo = () => quickPatch(ds, id, prev, null, true);
+      setUndo(msg || 'perubahan', undo);
+      if (msg) toast(msg, false, { label: 'Urungkan', fn: () => { UNDO = null; undo(); } });
+    } else if (msg) toast(msg);
+  }
   catch (e) { Object.assign(row, before); S.ver++; render(); toast(e.message, true); }
+  finally { S.pending.delete(row.id); }
 }
 
 /* ---------- Tambah cepat ---------- */
@@ -695,13 +781,19 @@ function renderCmdk(q) {
   const cmds = [
     { t: 'Catat pengeluaran', act: 'new', ds: 'trx', jenis: 'Pengeluaran', ic: 'arrowUp' }, { t: 'Catat pemasukan', act: 'new', ds: 'trx', jenis: 'Pemasukan', ic: 'arrowDown' },
     { t: 'Tugas baru', act: 'new', ds: 'tugas', ic: 'check' }, { t: 'Catatan cepat', act: 'new', ds: 'catatan', ic: 'note' },
-    { t: 'Langganan / tagihan baru', act: 'new', ds: 'tagihan', ic: 'repeat' }, { t: 'Muat ulang data dari Notion', act: 'refresh', ic: 'refresh' },
+    { t: 'Langganan / tagihan baru', act: 'new', ds: 'tagihan', ic: 'repeat' }, { t: 'Sinkronkan sekarang dengan Notion', act: 'refresh', ic: 'refresh' },
+    { t: 'Mulai fokus 25 menit', act: 'fokus-mulai', ic: 'timer' }, { t: 'Review mingguan', act: 'go', href: '#/insight/review', ic: 'trend' },
+    { t: 'Ciutkan / lebarkan sidebar', act: 'side', ic: 'menu' }, { t: 'Mode privasi (sembunyikan nominal)', act: 'privat', ic: 'eye' },
+    { t: 'Ganti tema terang / gelap', act: 'tema', ic: 'moon' }, { t: 'Tema ikuti perangkat', act: 'tema-auto', ic: 'sun' },
+    { t: 'Urungkan langkah terakhir', act: 'undo', ic: 'undo' }, { t: 'Pintasan keyboard', act: 'help', ic: 'keyboard' },
   ];
   let html = '';
   const m = (t) => !s || t.toLowerCase().includes(s);
-  if (s && /\d/.test(s)) html += `<div class="grp">Catat cepat</div><button data-act="smart-cmd" data-text="${esc(q)}">${icon('zap')}Catat “${esc(q)}”<span class="s">Enter</span></button>`;
+  if (s && /\d/.test(s) && !/^(t|tugas|todo)\s/i.test(s)) html += `<div class="grp">Catat cepat</div><button data-act="smart-cmd" data-text="${esc(q)}">${icon('zap')}Catat “${esc(q)}”<span class="s">Enter</span></button>`;
   const c1 = cmds.filter((c) => m(c.t));
-  if (c1.length) html += `<div class="grp">Perintah</div>` + c1.map((c) => `<button data-act="${c.act}" ${c.ds ? `data-ds="${c.ds}"` : ''} ${c.jenis ? `data-jenis="${c.jenis}"` : ''}>${icon(c.ic)}${esc(c.t)}</button>`).join('');
+  const tq = /^(t|tugas|todo)\s+(.{2,})$/i.exec(q.trim());
+  if (tq) html += `<div class="grp">Tugas cepat</div><button data-act="task-cmd" data-text="${esc(tq[2])}">${icon('check')}Buat tugas “${esc(tq[2])}”<span class="s">Enter</span></button>`;
+  if (c1.length) html += `<div class="grp">Perintah</div>` + c1.map((c) => `<button data-act="${c.act}" ${c.ds ? `data-ds="${c.ds}"` : ''} ${c.jenis ? `data-jenis="${c.jenis}"` : ''} ${c.href ? `data-href="${c.href}"` : ''}>${icon(c.ic)}${esc(c.t)}</button>`).join('');
   const n1 = nav.filter((n) => m(n.t)).slice(0, s ? 6 : 8);
   if (n1.length) html += `<div class="grp">Buka</div>` + n1.map((n) => `<button data-act="go" data-href="${n.href}">${icon(n.ic)}${esc(n.t)}</button>`).join('');
   if (s.length >= 2) {
@@ -719,8 +811,44 @@ function renderCmdk(q) {
 }
 
 /* ---------- Aksi ---------- */
+function setTheme(t) {
+  const r = document.documentElement;
+  if (t) r.dataset.theme = t; else delete r.dataset.theme;
+  try { t ? localStorage.setItem('lo-tema', t) : localStorage.removeItem('lo-tema'); } catch (e) {}
+  if (S.loaded) render();
+}
+function toggleSide() {
+  const r = document.documentElement;
+  if (window.innerWidth <= 860) { r.classList.toggle('drawer-open'); return; }
+  r.classList.toggle('side-min');
+  try { localStorage.setItem('lo-side', r.classList.contains('side-min') ? 'min' : ''); } catch (e) {}
+  setTimeout(() => { if (S.loaded) render(); }, 230);
+}
+function togglePriv() {
+  const r = document.documentElement; r.classList.toggle('privat');
+  try { localStorage.setItem('lo-privat', r.classList.contains('privat') ? '1' : ''); } catch (e) {}
+  toast(r.classList.contains('privat') ? 'Mode privasi aktif: nominal disembunyikan' : 'Nominal ditampilkan');
+  if (S.loaded) render();
+}
+const SHORTCUTS = [
+  ['Ctrl K  atau  /', 'Cari & jalankan perintah'], ['C', 'Catat cepat (transaksi, tugas, dll.)'], ['T', 'Tugas baru'], ['N', 'Catatan baru'],
+  ['G lalu B / H / K', 'Buka Beranda / Hari Ini / Kalender'], ['G lalu F / P / C', 'Buka Finansial / Pekerjaan / Catatan'], ['G lalu I / A', 'Buka Insight / Asisten'],
+  ['[', 'Ciutkan / lebarkan sidebar'], ['Shift P', 'Mode privasi (sembunyikan nominal)'], ['Ctrl Z', 'Urungkan langkah terakhir'], ['R', 'Sinkronkan sekarang'],
+  ['F', 'Mulai / jeda timer fokus'], ['?', 'Tampilkan daftar ini'], ['Esc', 'Tutup jendela'],
+];
+function openHelp() {
+  openSheet('Pintasan keyboard', `<p class="sub" style="margin:0 0 12px">Terinspirasi Linear & Superhuman: hampir semua bisa tanpa mouse.</p><div class="keys">${SHORTCUTS.map(([k, d]) => `<div><span>${k.split('  ').map((x) => x.split(' ').map((y) => (y === 'lalu' || y === 'atau' || y === '/' ? `<i>${y}</i>` : `<kbd>${esc(y)}</kbd>`)).join(' ')).join(' ')}</span><b>${esc(d)}</b></div>`).join('')}</div>`);
+}
+
 const ACT = {
-  refresh: () => load(true),
+  refresh: () => { toast('Menyinkronkan dengan Notion…'); load(true); },
+  side: () => toggleSide(),
+  drawer: () => document.documentElement.classList.toggle('drawer-open'),
+  privat: () => togglePriv(),
+  tema: () => { const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; setTheme(dark ? 'light' : 'dark'); },
+  'tema-auto': () => { closeCmdk(); setTheme(null); toast('Tema mengikuti perangkat'); },
+  help: () => { closeCmdk(); openHelp(); },
+  undo: () => { closeCmdk(); runUndo(); },
   add: () => openAdd(),
   close: () => closeSheet(),
   cmdk: () => openCmdk(),
@@ -732,12 +860,15 @@ const ACT = {
   'smart-cmd': (el) => { closeCmdk(); openAdd(); $('#sheet-body [name=smart]').value = el.dataset.text; runSmart($('#sheet-body [data-act=smart]')); },
   delete: async (el) => {
     if (!SHEET || !SHEET.row.id) return;
-    if (!confirm('Hapus data ini? Data dipindah ke Sampah Notion dan masih bisa dipulihkan dari sana.')) return;
+    const { ds, row } = SHEET;
     el.disabled = true;
     try {
-      await api(`/api/${SHEET.ds}/${SHEET.row.id}`, { method: 'DELETE' });
-      S.data[SHEET.ds] = S.data[SHEET.ds].filter((r) => r.id !== SHEET.row.id); S.ver++;
-      closeSheet(); render(); toast('Dihapus (ada di Sampah Notion)');
+      await api(`/api/${ds}/${row.id}`, { method: 'DELETE' });
+      S.data[ds] = S.data[ds].filter((r) => r.id !== row.id); S.ver++;
+      closeSheet(); render();
+      const undo = async () => { const j = await api(`/api/${ds}/${row.id}/pulihkan`, { method: 'POST' }); upsert(ds, j.row); };
+      setUndo(`hapus “${row.nama || ''}”`, undo);
+      toast('Dihapus (dipindah ke Sampah Notion)', false, { label: 'Urungkan', fn: () => { UNDO = null; undo().then(() => toast('Dipulihkan ✓')).catch((e) => toast(e.message, true)); } });
     } catch (e) { toast(e.message, true); el.disabled = false; }
   },
   'toggle-task': (el) => {
@@ -771,9 +902,22 @@ document.addEventListener('input', (ev) => {
   if (ev.target.id === 'cmdk-q') renderCmdk(ev.target.value);
   if (window.PAGE_INPUT) window.PAGE_INPUT(ev);
 });
+let gKey = 0;
 document.addEventListener('keydown', (ev) => {
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); $('#cmdk').hidden ? openCmdk() : closeCmdk(); return; }
-  if (ev.key === 'Escape') { if (!$('#cmdk').hidden) closeCmdk(); else if (!$('#sheet').hidden) closeSheet(); return; }
+  if (ev.key === 'Escape') { if (!$('#cmdk').hidden) closeCmdk(); else if (!$('#sheet').hidden) closeSheet(); else document.documentElement.classList.remove('drawer-open'); return; }
+  const typing = ev.target.closest && ev.target.closest('input,textarea,select,[contenteditable]');
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z' && !typing) { ev.preventDefault(); runUndo(); return; }
+  if (!typing && !ev.ctrlKey && !ev.metaKey && !ev.altKey && $('#cmdk').hidden && $('#sheet').hidden) {
+    const k = ev.key;
+    if (Date.now() - gKey < 1200) {
+      const hit = Object.entries(ROUTES).find(([, v]) => v.key === k.toLowerCase());
+      gKey = 0; if (hit) { ev.preventDefault(); location.hash = `#/${hit[0]}`; } return;
+    }
+    if (k === 'g' || k === 'G') { gKey = Date.now(); return; }
+    const map = { '/': openCmdk, c: openAdd, t: () => openForm('tugas'), n: () => openForm('catatan'), '[': toggleSide, '?': openHelp, r: ACT.refresh, P: togglePriv, f: () => ACT['fokus-toggle'] && ACT['fokus-toggle']() };
+    if (map[k]) { ev.preventDefault(); map[k](); return; }
+  }
   if (!$('#cmdk').hidden && ['ArrowDown', 'ArrowUp', 'Enter'].includes(ev.key)) {
     const items = $$('#cmdk-list button'); if (!items.length) return;
     let i = items.findIndex((b) => b.classList.contains('on'));
@@ -784,9 +928,10 @@ document.addEventListener('keydown', (ev) => {
   }
   if (ev.key === 'Enter' && ev.target.name === 'smart') { ev.preventDefault(); runSmart($('#sheet-body [data-act=smart]')); }
 });
-window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { document.documentElement.classList.remove('drawer-open'); render(); window.scrollTo(0, 0); });
 let rT; window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { if (S.loaded) render(); }, 200); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.fetchedAt && Date.now() - S.fetchedAt > 5 * 60000) load(false); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncDelta(); });
+window.addEventListener('focus', () => syncDelta());
 
 document.addEventListener('DOMContentLoaded', () => {
   hydrateIcons();

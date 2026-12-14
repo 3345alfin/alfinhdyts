@@ -14,9 +14,17 @@ Bisa dipasang di iPhone: buka di Safari → Bagikan → **Tambah ke Layar Utama*
   menulis ke Notion (`/api/<data>`), membaca teks notifikasi bank/e-wallet (`/api/parse`),
   dan menerima catatan otomatis dari Pintasan iPhone / Gmail (`/api/ingest`, pakai kunci otomatisasi).
 - `index.html`, `style.css`, `app.js`, `pages.js`, `d3.min.js`: tampilan.
+- `fitur.js`: Hari Ini (rencana, mode fokus, tutup hari), Kalender, Insight (prakiraan saldo, langganan terdeteksi, review mingguan), seret-lepas.
 - `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png`: ikon aplikasi untuk iPhone.
 
 Data tidak disimpan di repo ini. Semuanya dibaca dari Notion saat halaman dibuka.
+
+## Sinkron dua arah
+
+- Website → Notion: setiap simpan, centang, seret, atau hapus langsung ditulis ke Notion.
+- Notion → website: selama halaman terbuka, tiap ±20 detik website meminta baris yang berubah (`/api/delta`)
+  dan menyorotnya. Tiap 4 menit dimuat penuh agar data yang dihapus di Notion juga hilang.
+- Hapus bisa diurungkan (`/api/<data>/<id>/pulihkan`). Menit fokus disimpan di kolom Tugas › “Fokus (menit)”.
 
 ## Pengaturan (sekali saja)
 

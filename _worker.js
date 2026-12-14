@@ -88,7 +88,7 @@ const MAP = {
   }),
   tugas: (P, page) => ({
     ...base(page), nama: pv(P['Nama']) || '', status: pv(P['Status']) || '', tenggat: day(pv(P['Tenggat'])),
-    prioritas: pv(P['Prioritas']) || '', area: pv(P['Area']) || '', proyek: pv(P['Proyek']),
+    prioritas: pv(P['Prioritas']) || '', area: pv(P['Area']) || '', proyek: pv(P['Proyek']), fokus: num(pv(P['Fokus (menit)'])) || 0,
   }),
   proyek: (P, page) => ({
     ...base(page), nama: pv(P['Nama']) || '', area: pv(P['Area']) || '', status: pv(P['Status']) || '',
@@ -131,7 +131,7 @@ const WRITE = {
   pos: { nama: ['Nama', 'title'], target: ['Target dana', 'number'], tenggat: ['Tenggat', 'date'], status: ['Status', 'select'], prioritas: ['Prioritas', 'select'] },
   tugas: {
     nama: ['Nama', 'title'], status: ['Status', 'status'], tenggat: ['Tenggat', 'date'], prioritas: ['Prioritas', 'select'],
-    area: ['Area', 'select'], proyek: ['Proyek', 'relation'],
+    area: ['Area', 'select'], proyek: ['Proyek', 'relation'], fokus: ['Fokus (menit)', 'number'],
   },
   proyek: {
     nama: ['Nama', 'title'], status: ['Status', 'select'], area: ['Area', 'select'], prioritas: ['Prioritas', 'select'],
@@ -221,6 +221,9 @@ async function notion(env, method, path, body) {
   return out;
 }
 
+// Setiap baris membawa waktu ubah terakhir (_e) agar browser tahu mana yang baru berubah.
+function mapPage(id, page) { const r = MAP[id](page.properties || {}, page); r._e = page.last_edited_time || null; return r; }
+
 async function queryNotion(env, id, extra) {
   const src = SOURCES[id];
   const rows = [];
@@ -234,7 +237,7 @@ async function queryNotion(env, id, extra) {
     if (cursor) body.start_cursor = cursor;
     const json = await notion(env, 'POST', `data_sources/${src.ds}/query`, body);
     for (const page of json.results || []) {
-      if (page.object === 'page' && !page.in_trash) rows.push(MAP[id](page.properties || {}, page));
+      if (page.object === 'page' && !page.in_trash) rows.push(mapPage(id, page));
     }
     if (!json.has_more || !json.next_cursor) break;
     cursor = json.next_cursor;
@@ -271,6 +274,24 @@ async function apiData(request, env, ctx) {
   return json(body, 200, true);
 }
 
+// Sinkron dua arah: hanya baris yang berubah sejak waktu tertentu (Notion membulatkan
+// last_edited_time ke menit, jadi browser meminta sedikit mundur dan menggabungkan berdasarkan id).
+async function apiDelta(request, env) {
+  const since = new URL(request.url).searchParams.get('since');
+  const t = Date.parse(since || '');
+  if (!Number.isFinite(t)) return json({ ok: false, error: 'Parameter since salah.' }, 400);
+  const iso = new Date(t).toISOString();
+  const out = {};
+  const ids = Object.keys(SOURCES);
+  for (let i = 0; i < ids.length; i += 4) {
+    await Promise.all(ids.slice(i, i + 4).map(async (id) => {
+      try { out[id] = await queryNotion(env, id, { pages: 1, size: 100, filter: { timestamp: 'last_edited_time', last_edited_time: { on_or_after: iso } } }); }
+      catch (e) { out[id] = { error: String((e && e.message) || e) }; }
+    }));
+  }
+  return json({ ok: true, now: new Date().toISOString(), datasets: out });
+}
+
 const dropCache = () => caches.default.delete(new Request(CACHE_KEY)).catch(() => {});
 const notionId = (s) => {
   const h = String(s || '').replace(/-/g, '');
@@ -278,14 +299,25 @@ const notionId = (s) => {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 };
 
+// Isi halaman (mis. teks review mingguan) ditulis sebagai paragraf/judul di badan halaman Notion.
+function textBlocks(text) {
+  return String(text).split(/\n+/).map((l) => l.trim()).filter(Boolean).slice(0, 90).map((l) => {
+    const h = /^#{1,3}\s+/.exec(l); const content = l.replace(/^#{1,3}\s+|^[-•]\s+/, '').slice(0, 1900);
+    const type = h ? 'heading_3' : /^[-•]\s+/.test(l) ? 'bulleted_list_item' : 'paragraph';
+    return { object: 'block', type, [type]: { rich_text: [{ type: 'text', text: { content } }] } };
+  });
+}
+
 async function createRow(env, ds, fields) {
-  const page = await notion(env, 'POST', 'pages', { parent: { type: 'data_source_id', data_source_id: SOURCES[ds].ds }, properties: buildProps(ds, fields) });
-  return MAP[ds](page.properties || {}, page);
+  const req = { parent: { type: 'data_source_id', data_source_id: SOURCES[ds].ds }, properties: buildProps(ds, fields) };
+  if (typeof fields.isi === 'string' && fields.isi.trim()) req.children = textBlocks(fields.isi);
+  const page = await notion(env, 'POST', 'pages', req);
+  return mapPage(ds, page);
 }
 
 async function updateRow(env, ds, id, fields) {
   const page = await notion(env, 'PATCH', `pages/${id}`, { properties: buildProps(ds, fields) });
-  return MAP[ds](page.properties || {}, page);
+  return mapPage(ds, page);
 }
 
 /* ---------- API tulis (butuh login) ---------- */
@@ -295,7 +327,7 @@ async function apiWrite(request, env, path) {
   const origin = request.headers.get('Origin');
   if (origin && origin !== url.origin) return json({ ok: false, error: 'Asal permintaan ditolak.' }, 403);
   if (request.headers.get('X-LifeOS') !== '1') return json({ ok: false, error: 'Permintaan tidak dikenal.' }, 400);
-  const body = request.method === 'DELETE' ? {} : await request.json().catch(() => null);
+  const body = request.method === 'DELETE' || /\/pulihkan$/.test(path) ? {} : await request.json().catch(() => null);
   if (body == null) return json({ ok: false, error: 'Isi permintaan harus JSON.' }, 400);
 
   const parts = path.replace(/^\/api\//, '').split('/');
@@ -311,6 +343,12 @@ async function apiWrite(request, env, path) {
       return json({ ok: true, ...res });
     }
     if (!WRITE[ds]) return json({ ok: false, error: 'Data tidak dikenal.' }, 404);
+    if (parts[2] === 'pulihkan' && request.method === 'POST') {
+      const id = notionId(parts[1]); if (!id) return json({ ok: false, error: 'ID salah.' }, 400);
+      const page = await notion(env, 'PATCH', `pages/${id}`, { in_trash: false });
+      await dropCache();
+      return json({ ok: true, row: mapPage(ds, page) });
+    }
     let row;
     if (request.method === 'POST' && parts.length === 1) {
       const fields = { ...body };
@@ -819,6 +857,7 @@ export default {
     }
 
     if (path === '/api/data') return apiData(request, env, ctx);
+    if (path === '/api/delta') return apiDelta(request, env);
     if (path === '/api/kunci') return json({ ok: true, kunci: await ingestKey(env), url: `${url.origin}/api/ingest` });
     if (path.startsWith('/api/')) return apiWrite(request, env, path);
     if (path.startsWith('/_worker')) return withSecurity(new Response('Not found', { status: 404 }));

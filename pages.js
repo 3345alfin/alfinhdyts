@@ -341,7 +341,7 @@ PAGES['pekerjaan/todo'] = {
     rows.sort(by((t) => `${t.tenggat || '9999'}${prio[t.prioritas] ?? 3}`));
     const areas = [...new Set(S.data.tugas.map((t) => t.area).filter(Boolean))];
     const body = st.view === 'papan'
-      ? `<div class="kanban">${TASK_STATUS.map((s) => { const col = rows.filter((t) => t.status === s); return `<div class="col"><div class="col-h"><span><i style="background:${STATUS_COLOR[s]}"></i>${s}</span><span class="muted">${col.length}</span></div>${col.map((t) => kTask(t)).join('')}</div>`; }).join('')}</div>`
+      ? `<div class="kanban">${TASK_STATUS.map((s) => { const col = rows.filter((t) => t.status === s); return `<div class="col" data-drop="status" data-ds="tugas" data-v="${s}"><div class="col-h"><span><i style="background:${STATUS_COLOR[s]}"></i>${s}</span><span class="muted">${col.length}</span></div>${col.map((t) => kTask(t)).join('')}</div>`; }).join('')}</div>`
       : rows.length ? `<ul class="list">${rows.map((t) => taskRow(t)).join('')}</ul>` : emptyState('check', st.f === 'fokus' ? 'Tidak ada yang mendesak 🎉' : 'Tidak ada tugas', 'Ketik tugas baru di atas, mis. “Kirim desain poster besok !”.');
     return `<section class="card">
       <div class="toolbar"><input class="input grow" data-quick-task placeholder="＋ Tambah tugas… (mis. “Edit video profil prodi jumat !”) lalu Enter"><button type="button" class="btn btn-pri" data-act="new" data-ds="tugas">${icon('plus')}Detail</button></div>
@@ -353,7 +353,7 @@ PAGES['pekerjaan/todo'] = {
 function kTask(t) {
   const pr = byId('proyek', t.proyek);
   const i = TASK_STATUS.indexOf(t.status);
-  return `<div class="kcard"><div class="t" data-act="edit" data-ds="tugas" data-id="${t.id}">${esc(t.nama)}</div><div class="meta">${t.prioritas === 'Tinggi' ? '<span class="pill red">Tinggi</span>' : ''}${t.tenggat ? `<span class="pill ${t.tenggat < today() && t.status !== 'Selesai' ? 'red' : ''}">${esc(relDay(t.tenggat))}</span>` : ''}${pr ? `<span>${esc(pr.nama)}</span>` : t.area ? `<span>${esc(t.area)}</span>` : ''}</div>
+  return `<div class="kcard" draggable="true" data-drag="tugas" data-id="${t.id}"><div class="t" data-act="edit" data-ds="tugas" data-id="${t.id}">${esc(t.nama)}</div><div class="meta">${t.prioritas === 'Tinggi' ? '<span class="pill red">Tinggi</span>' : ''}${t.tenggat ? `<span class="pill ${t.tenggat < today() && t.status !== 'Selesai' ? 'red' : ''}">${esc(relDay(t.tenggat))}</span>` : ''}${pr ? `<span>${esc(pr.nama)}</span>` : t.area ? `<span>${esc(t.area)}</span>` : ''}</div>
     <div class="mv">${i > 0 ? `<button type="button" data-act="mv-task" data-id="${t.id}" data-to="${TASK_STATUS[i - 1]}">← ${TASK_STATUS[i - 1]}</button>` : ''}${i < TASK_STATUS.length - 1 ? `<button type="button" data-act="mv-task" data-id="${t.id}" data-to="${TASK_STATUS[i + 1]}">${TASK_STATUS[i + 1]} →</button>` : ''}</div></div>`;
 }
 
@@ -384,10 +384,10 @@ PAGES['pekerjaan/konten'] = {
     const mk = thisMonth();
     const k = S.data.konten;
     const tayang = k.filter((x) => x.status === 'Tayang' && monthKey(x.tayang) === mk).length;
-    return `<div class="toolbar"><span class="muted">${k.filter((x) => x.status !== 'Tayang').length} konten dalam proses · ${tayang} tayang bulan ini</span><span class="grow"></span><button type="button" class="btn btn-pri btn-sm" data-act="new" data-ds="konten">${icon('plus')}Konten baru</button></div>
+    return `<div class="toolbar"><span class="muted">Seret kartu ke kolom lain untuk mengubah status · ${k.filter((x) => x.status !== 'Tayang').length} konten dalam proses · ${tayang} tayang bulan ini</span><span class="grow"></span><button type="button" class="btn btn-pri btn-sm" data-act="new" data-ds="konten">${icon('plus')}Konten baru</button></div>
       <div class="kanban">${KONTEN_STATUS.map((s, i) => {
         const col = k.filter((x) => x.status === s && (s !== 'Tayang' || monthKey(x.tayang) >= prevMonth(mk)));
-        return `<div class="col"><div class="col-h"><span><i style="background:${STATUS_COLOR[s]}"></i>${s}</span><span class="muted">${col.length}</span></div>${col.map((x) => `<div class="kcard"><div class="t" data-act="edit" data-ds="konten" data-id="${x.id}">${esc(x.nama)}</div>
+        return `<div class="col" data-drop="status" data-ds="konten" data-v="${s}"><div class="col-h"><span><i style="background:${STATUS_COLOR[s]}"></i>${s}</span><span class="muted">${col.length}</span></div>${col.map((x) => `<div class="kcard" draggable="true" data-drag="konten" data-id="${x.id}"><div class="t" data-act="edit" data-ds="konten" data-id="${x.id}">${esc(x.nama)}</div>
           <div class="meta">${x.jenis ? `<span class="pill violet">${esc(x.jenis)}</span>` : ''}${x.prioritas === 'Tinggi' ? '<span class="pill red">Tinggi</span>' : ''}${x.tayang ? `<span class="pill">${esc(relDay(x.tayang))}</span>` : ''}${x.pemohon ? `<span>${esc(x.pemohon)}</span>` : ''}</div>
           <div class="mv">${i > 0 ? `<button type="button" data-act="mv-konten" data-id="${x.id}" data-to="${KONTEN_STATUS[i - 1]}">←</button>` : ''}${i < KONTEN_STATUS.length - 1 ? `<button type="button" data-act="mv-konten" data-id="${x.id}" data-to="${KONTEN_STATUS[i + 1]}">${KONTEN_STATUS[i + 1]} →</button>` : ''}</div></div>`).join('') || '<div class="muted" style="font-size:12.5px;padding:6px 4px">Kosong</div>'}</div>`;
       }).join('')}</div>`;
