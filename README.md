@@ -1,34 +1,52 @@
-# Life OS — dashboard pribadi
+# Life OS — asisten pribadi
 
-Dashboard kehidupan (keuangan, kebiasaan, proyek, tugas, tabungan, tagihan, media kampus)
-yang membaca data langsung dari Notion **Life OS**. Website ini terkunci password:
-tanpa login, hanya halaman masuk yang bisa dibuka.
+Website pribadi terkunci password yang membaca dan menulis langsung ke Notion **Life OS**:
+Beranda (briefing harian), Finansial (transaksi, pemasukan, pengeluaran, tabungan, langganan & tagihan,
+anggaran, dompet), Pekerjaan (to-do, proyek, konten media, target), Catatan & Jurnal, dan Asisten
+(pencatatan otomatis dari iPhone, Gmail, dan Claude Duet).
 
 Berjalan di Cloudflare Pages paket gratis. Tidak ada build command; output directory root (`.`).
+Bisa dipasang di iPhone: buka di Safari → Bagikan → **Tambah ke Layar Utama**.
 
-## Cara kerja
+## Isi folder
 
-- `_worker.js`: server Cloudflare. Memeriksa login, lalu membaca 9 database Notion
-  lewat API resmi Notion dan mengirimnya ke halaman (`/api/data`, disimpan 60 detik).
-- `index.html`, `style.css`, `draw.js`, `data.js`, `dash.js`, `d3.min.js`: tampilan dan perhitungan.
-- Data keuangan tidak disimpan di repo ini. Semuanya dibaca dari Notion saat halaman dibuka.
+- `_worker.js`: server Cloudflare. Login, membaca 11 database Notion (`/api/data`, disimpan 60 detik),
+  menulis ke Notion (`/api/<data>`), membaca teks notifikasi bank/e-wallet (`/api/parse`),
+  dan menerima catatan otomatis dari Pintasan iPhone / Gmail (`/api/ingest`, pakai kunci otomatisasi).
+- `index.html`, `style.css`, `app.js`, `pages.js`, `d3.min.js`: tampilan.
+- `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png`: ikon aplikasi untuk iPhone.
+
+Data tidak disimpan di repo ini. Semuanya dibaca dari Notion saat halaman dibuka.
 
 ## Pengaturan (sekali saja)
 
-1. **Integrasi Notion**: buka https://www.notion.so/profile/integrations → *New integration*
-   (Internal, hanya izin *Read content*). Salin *Internal Integration Secret*.
-2. Di Notion, buka halaman **Life OS** → menu `•••` → *Connections* → tambahkan integrasi tadi
-   (semua database di bawahnya ikut terbaca).
-3. Di Cloudflare: **Workers & Pages → alfinhdyts → Settings → Variables and Secrets**,
-   tambahkan untuk *Production*, keduanya bertipe **Secret**:
-   - `SITE_PASSWORD`: password untuk masuk ke website
-   - `NOTION_TOKEN`: secret integrasi Notion dari langkah 1
-4. **Deployments → … → Retry deployment** supaya variabel baru terpakai.
+1. **Koneksi Notion** (Notion → Pengaturan → Koneksi → Life OS Dashboard): izin *Baca konten*,
+   *Memperbarui konten*, dan *Sisipkan konten*. Koneksi hanya diberi akses ke halaman **Life OS**.
+2. Cloudflare: **Workers & Pages → alfinhdyts → Settings → Variables and Secrets** (Production, tipe **Secret**):
+   - `SITE_PASSWORD`: password masuk website
+   - `NOTION_TOKEN`: secret koneksi Notion
+3. **Deployments → … → Retry deployment** supaya variabel baru terpakai.
 
-Mengganti `SITE_PASSWORD` membuat semua sesi login lama otomatis keluar.
+Mengganti `SITE_PASSWORD` atau `NOTION_TOKEN` membuat semua sesi login keluar **dan mengganti kunci
+otomatisasi**. Setelah itu salin kunci baru dari menu Asisten ke Pintasan iPhone & skrip Gmail.
+
+## Otomatisasi
+
+Panduan lengkap ada di menu **Asisten → Otomatisasi** di website:
+
+- **iPhone · Pintasan “Catat”**: Siri / Tombol Tindakan, ketik atau ucapkan “bakso 25rb gopay”.
+- **iPhone · “Catat dari layar”**: Ketuk Belakang → jepret layar → Ekstrak Teks (di HP) → kirim.
+  iOS tidak mengizinkan aplikasi membaca notifikasi aplikasi lain, jadi ini cara paling dekat.
+- **Gmail**: Google Apps Script tiap 10 menit membaca email notifikasi BCA/BRI/BSI/e-wallet.
+- **Claude Duet**: rutinitas briefing pagi, pemeriksa keuangan malam, review mingguan
+  (lewat konektor Gmail, Calendar, dan Notion di akun Claude).
+
+Setiap transaksi otomatis diberi `Ref` sehingga tidak tercatat dua kali. Yang ragu (kategori/dompet)
+diberi centang **Perlu cek** dan muncul di **Asisten → Perlu dicek**.
 
 ## Catatan keamanan
 
 - Pakai password panjang yang tidak dipakai di tempat lain.
 - Token Notion hanya ada di Cloudflare (Secret), tidak pernah dikirim ke browser.
+- Penulisan data hanya bisa dari halaman website ini sendiri (cek asal permintaan + header khusus).
 - Jika variabel belum diatur, website menampilkan halaman "terkunci" (tidak membuka data).

@@ -2,184 +2,84 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Life OS — Overview</title>
+<meta name="theme-color" content="#f5f4fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0c16" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Life OS">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>Life OS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main class="lo-page">
-<div class="lo" id="overview">
-  <header class="lo-head" id="lo-head">
-    <div class="lo-head-l">
-      <h1 class="lo-title">Overview</h1>
-      <span class="lo-sync"><i class="lo-dot" id="lo-sync-dot"></i><span id="lo-sync-text">Memuat dari Notion…</span> · <span data-draw="today">—</span></span>
+<div class="app" id="app">
+  <aside class="side" aria-label="Menu utama">
+    <div class="brand">
+      <div class="brand-logo">L</div>
+      <div><b>Life OS</b><span>Asisten pribadi</span></div>
     </div>
-    <div class="lo-head-r">
-      <span class="lo-chip lo-chip-warn" id="chip-terlambat">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>
-        <b class="dash-skeleton" data-draw="val" data-source="c_proyek" data-field="tugas_terlambat" data-row="0" data-fmt="int">—</b>&nbsp;tugas terlambat
-      </span>
-      <span class="lo-chip" id="chip-konten">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></svg>
-        <b class="dash-skeleton" data-draw="val" data-source="c_konten_ringkas" data-field="belum_tayang" data-row="0" data-fmt="int">—</b>&nbsp;konten belum tayang
-      </span>
-      <button type="button" class="lo-chip lo-chip-btn" id="lo-refresh" title="Ambil data terbaru dari Notion">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg>
-        Muat ulang
-      </button>
-      <a class="lo-btn" href="https://app.notion.com/p/436c7cefc4958158815bd1721ea0cb47" target="_blank" rel="noopener">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
-        Buka Life OS
-      </a>
-      <a class="lo-chip lo-chip-btn" href="/logout" title="Keluar dari dashboard">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg>
-        Keluar
-      </a>
+    <nav class="nav" id="nav"></nav>
+    <div class="side-foot">
+      <button type="button" class="side-btn" data-act="cmdk"><span class="ic" data-ic="search"></span>Cari &amp; perintah<kbd>Ctrl K</kbd></button>
+      <a class="side-btn" href="https://www.notion.so/436c7cefc4958158815bd1721ea0cb47" target="_blank" rel="noopener"><span class="ic" data-ic="notion"></span>Buka Notion</a>
+      <a class="side-btn" href="/logout"><span class="ic" data-ic="logout"></span>Keluar</a>
+      <div class="sync" id="sync"><i></i><span>Memuat…</span></div>
     </div>
-  </header>
+  </aside>
 
-  <div class="lo-alert" id="lo-alert" role="alert" hidden></div>
-
-  <div class="lo-grid">
-    <!-- Hero: total saldo -->
-    <section class="lo-card lo-hero lo-s7" id="card-saldo">
-      <div class="lo-card-head">
-        <span class="lo-card-title"><svg class="lo-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="8" width="16" height="11" rx="2.5"/><circle cx="16" cy="13.5" r="1.2"/></svg>Total saldo</span>
-        <a class="lo-arrow" href="https://app.notion.com/p/436c7cefc49581fdbdbee34b0d8cb372" target="_blank" rel="noopener" aria-label="Buka halaman Keuangan di Notion"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8M9 8h7v7"/></svg></a>
-      </div>
-      <div class="lo-hero-num dash-skeleton" data-draw="val" data-source="c_ringkas" data-field="total_saldo" data-row="0" data-fmt="rp">—</div>
-      <p class="lo-hero-sub"><span data-draw="val" data-source="c_ringkas" data-field="n_trx_bulan" data-row="0" data-fmt="int">—</span> transaksi bulan ini · <span data-draw="val" data-source="c_ringkas" data-field="n_dompet" data-row="0" data-fmt="int">—</span> dompet · masuk <span data-draw="val" data-source="c_ringkas" data-field="masuk_bulan" data-row="0" data-fmt="rps">—</span>, keluar <span data-draw="val" data-source="c_ringkas" data-field="keluar_bulan" data-row="0" data-fmt="rps">—</span></p>
-      <div class="lo-hero-chart-head"><span>Total saldo mingguan (Rp juta)</span><span>s.d. <span data-draw="today-short">—</span></span></div>
-      <div class="lo-chart lo-chart-hero dash-skeleton" data-draw="tren" data-source="c_tren" role="img" aria-label="Grafik total saldo semua dompet di akhir tiap minggu, delapan minggu terakhir"></div>
-    </section>
-
-    <!-- Donut: pengeluaran per kategori -->
-    <section class="lo-card lo-s5" id="card-pengeluaran">
-      <div class="lo-card-head">
-        <span class="lo-card-title"><svg class="lo-ic lo-ic-accent" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg>Pengeluaran bulan ini</span>
-        <a class="lo-arrow lo-arrow-soft" href="https://app.notion.com/p/436c7cefc49581c18fc6e8d4e8fb3410" target="_blank" rel="noopener" aria-label="Buka Kategori &amp; Anggaran di Notion"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8M9 8h7v7"/></svg></a>
-      </div>
-      <div class="lo-big"><span class="dash-skeleton" data-draw="val" data-source="c_ringkas" data-field="keluar_bulan" data-row="0" data-fmt="rps">—</span><small> / bulan ini</small></div>
-      <p class="lo-muted">Batas total <span data-draw="val" data-source="c_anggaran" data-field="total_batas" data-row="0" data-fmt="rps">—</span> · <span data-draw="val" data-source="c_anggaran" data-field="n_lewat" data-row="0" data-fmt="int">—</span> kategori lewat batas</p>
-      <div class="lo-donut-wrap">
-        <div class="lo-donut dash-skeleton" data-draw="donut" data-source="c_kategori c_anggaran" role="img" aria-label="Donat porsi pengeluaran bulan ini per kategori"></div>
-        <ul class="lo-legend" data-draw="legend" data-source="c_kategori"></ul>
-      </div>
-      <p class="lo-empty" id="empty-pengeluaran" hidden>Belum ada pengeluaran bulan ini. Catat lewat database Transaksi → template Pengeluaran.</p>
-      <div class="lo-card-foot">
-        <span class="lo-muted"><svg class="lo-ic-s" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Terkunci password, hanya untukmu</span>
-        <a class="lo-link" href="https://app.notion.com/p/436c7cefc49581c18fc6e8d4e8fb3410" target="_blank" rel="noopener">Atur batas →</a>
-      </div>
-    </section>
-
-    <!-- Arus kas bulanan -->
-    <section class="lo-card lo-s4" id="card-arus">
-      <div class="lo-card-head">
-        <span class="lo-card-title lo-card-title-plain">Arus kas bulanan</span>
-        <span class="lo-legend-inline"><i class="lo-sw lo-sw-in"></i>Masuk <i class="lo-sw lo-sw-out"></i>Keluar</span>
-      </div>
-      <div class="lo-bars" data-draw="bulanan" data-source="c_bulanan"></div>
-      <div class="lo-card-foot lo-foot-line">
-        <span class="lo-delta dash-skeleton" data-draw="delta" data-source="c_ringkas" data-field="selisih_masuk" data-row="0">—</span>
-        <span class="lo-muted">uang masuk vs bulan lalu</span>
-      </div>
-    </section>
-
-    <!-- Kebiasaan -->
-    <section class="lo-card lo-s4" id="card-kebiasaan">
-      <div class="lo-card-head">
-        <span class="lo-card-title lo-card-title-plain">Kebiasaan bulan ini</span>
-        <a class="lo-info" href="https://app.notion.com/p/436c7cefc495819ea8e9f6152c17a4af" target="_blank" rel="noopener" aria-label="Buka Pribadi &amp; Ibadah di Notion"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></svg></a>
-      </div>
-      <div class="lo-big lo-big-s"><span class="dash-skeleton" data-draw="val" data-source="c_kebiasaan_ringkas" data-field="rata_skor" data-row="0" data-fmt="dec">—</span><small> skor rata-rata / 6</small></div>
-      <div class="lo-habit" data-draw="habit" data-source="c_kebiasaan" role="img" aria-label="Kotak per hari bulan ini, makin pekat makin tinggi skor kebiasaan"></div>
-      <p class="lo-caption">Tercatat <span data-draw="val" data-source="c_kebiasaan_ringkas" data-field="hari_tercatat" data-row="0" data-fmt="int">—</span> dari <span data-draw="val" data-source="c_kebiasaan_ringkas" data-field="hari_berjalan" data-row="0" data-fmt="int">—</span> hari · tilawah <span data-draw="val" data-source="c_kebiasaan_ringkas" data-field="tilawah" data-row="0" data-fmt="int">—</span> hlm · olahraga <span data-draw="val" data-source="c_kebiasaan_ringkas" data-field="olahraga" data-row="0" data-fmt="int">—</span> mnt</p>
-    </section>
-
-    <!-- Proyek -->
-    <section class="lo-card lo-s4" id="card-proyek">
-      <div class="lo-card-head">
-        <span class="lo-card-title lo-card-title-plain">Proyek berjalan</span>
-        <span class="lo-pill lo-pill-ok"><i class="lo-dot"></i>Saat ini</span>
-      </div>
-      <div class="lo-proj-top">
+  <div class="main">
+    <header class="top" id="top">
+      <div class="top-l">
+        <div class="brand-logo sm only-m">L</div>
         <div>
-          <div class="lo-big lo-big-xl dash-skeleton" data-draw="val" data-source="c_proyek" data-field="berjalan" data-row="0" data-fmt="int">—</div>
-          <p class="lo-muted">dari <span data-draw="val" data-source="c_proyek" data-field="total" data-row="0" data-fmt="int">—</span> proyek</p>
+          <h1 id="page-title">Beranda</h1>
+          <p id="page-sub" class="muted"></p>
         </div>
-        <div class="lo-proj-icons" data-draw="proj-icons" data-source="c_proyek_list" aria-hidden="true"></div>
       </div>
-      <div class="lo-split">
-        <div><b data-draw="val" data-source="c_proyek" data-field="tugas_aktif" data-row="0" data-fmt="int">—</b><span>Tugas aktif</span></div>
-        <div><b data-draw="val" data-source="c_proyek" data-field="selesai" data-row="0" data-fmt="int">—</b><span>Proyek selesai</span></div>
+      <div class="top-r">
+        <button type="button" class="icon-btn" data-act="cmdk" aria-label="Cari"><span class="ic" data-ic="search"></span></button>
+        <button type="button" class="icon-btn" data-act="refresh" aria-label="Muat ulang data"><span class="ic" data-ic="refresh"></span></button>
+        <button type="button" class="btn btn-pri only-d" data-act="add"><span class="ic" data-ic="plus"></span>Catat</button>
       </div>
-    </section>
+    </header>
+    <div class="tabs" id="tabs" role="tablist" hidden></div>
+    <div class="alert" id="alert" role="alert" hidden></div>
+    <main class="view" id="view" tabindex="-1"></main>
+  </div>
 
-    <!-- Fokus hari ini -->
-    <section class="lo-card lo-s5" id="card-fokus">
-      <div class="lo-card-head">
-        <span class="lo-card-title lo-card-title-plain">Fokus hari ini</span>
-        <a class="lo-link" href="https://app.notion.com/p/436c7cefc495817185cff93b5a123d32" target="_blank" rel="noopener">Semua tugas →</a>
-      </div>
-      <ul class="lo-list" data-draw="fokus" data-source="c_fokus"></ul>
-      <p class="lo-empty" id="empty-fokus" hidden>Tidak ada tugas mendesak. Nikmati harimu.</p>
-    </section>
+  <nav class="tabbar" id="tabbar" aria-label="Menu"></nav>
+  <button type="button" class="fab" data-act="add" aria-label="Catat cepat"><span class="ic" data-ic="plus"></span></button>
+</div>
 
-    <!-- Tabungan -->
-    <section class="lo-card lo-s4" id="card-tabungan">
-      <div class="lo-card-head">
-        <span class="lo-card-title lo-card-title-plain">Tabungan</span>
-        <a class="lo-link" href="https://app.notion.com/p/436c7cefc49581d88382ee3ee2208a8f" target="_blank" rel="noopener">Pos tabungan →</a>
-      </div>
-      <div class="lo-goals" data-draw="tabungan" data-source="c_tabungan"></div>
-    </section>
+<div class="sheet-wrap" id="sheet" hidden>
+  <div class="sheet-bg" data-act="close"></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-grip"></div>
+    <header class="sheet-head"><h2 id="sheet-title">Catat</h2><button type="button" class="icon-btn" data-act="close" aria-label="Tutup"><span class="ic" data-ic="x"></span></button></header>
+    <div class="sheet-body" id="sheet-body"></div>
+  </section>
+</div>
 
-    <!-- Tagihan -->
-    <section class="lo-card lo-s3" id="card-tagihan">
-      <div class="lo-card-head">
-        <span class="lo-card-title lo-card-title-plain">Tagihan</span>
-      </div>
-      <div class="lo-big lo-big-s"><span class="dash-skeleton" data-draw="val" data-source="c_tagihan_ringkas" data-field="per_bulan" data-row="0" data-fmt="rps">—</span><small> / bulan</small></div>
-      <ul class="lo-list lo-list-tight" data-draw="tagihan" data-source="c_tagihan"></ul>
-      <p class="lo-empty" id="empty-tagihan" hidden>Isi Jumlah dan Jatuh tempo tiap tagihan di Notion agar muncul di sini.</p>
-    </section>
-
-    <!-- Pipeline konten -->
-    <section class="lo-card lo-s6" id="card-konten">
-      <div class="lo-card-head">
-        <span class="lo-card-title lo-card-title-plain">Media kampus</span>
-        <a class="lo-link" href="https://app.notion.com/p/436c7cefc4958110ad3fda1b23571448" target="_blank" rel="noopener">Pipeline →</a>
-      </div>
-      <p class="lo-muted"><span data-draw="val" data-source="c_konten_ringkas" data-field="tayang_bulan" data-row="0" data-fmt="int">—</span> tayang bulan ini · <span data-draw="val" data-source="c_konten_ringkas" data-field="total" data-row="0" data-fmt="int">—</span> konten tercatat</p>
-      <div class="lo-stack" data-draw="konten-stack" data-source="c_konten" role="img" aria-label="Batang bertumpuk jumlah konten per tahap"></div>
-      <ul class="lo-stages" data-draw="konten-list" data-source="c_konten"></ul>
-    </section>
-
-    <!-- Daftar proyek -->
-    <section class="lo-card lo-s6" id="card-daftar-proyek">
-      <div class="lo-card-head">
-        <span class="lo-card-title lo-card-title-plain">Progres proyek</span>
-        <a class="lo-link" href="https://app.notion.com/p/436c7cefc4958108b1a4d1fb1a564bc5" target="_blank" rel="noopener">Semua proyek →</a>
-      </div>
-      <div class="lo-table-wrap">
-        <table class="lo-table">
-          <thead><tr><th>Proyek</th><th>Status</th><th>Tugas selesai</th></tr></thead>
-          <tbody data-draw="proyek-rows"></tbody>
-        </table>
-      </div>
-    </section>
+<div class="cmdk-wrap" id="cmdk" hidden>
+  <div class="sheet-bg" data-act="close-cmdk"></div>
+  <div class="cmdk" role="dialog" aria-modal="true" aria-label="Cari dan perintah">
+    <div class="cmdk-in"><span class="ic" data-ic="search"></span><input id="cmdk-q" type="search" placeholder="Cari transaksi, tugas, proyek… atau ketik “kopi 18rb”" autocomplete="off"></div>
+    <div class="cmdk-list" id="cmdk-list"></div>
   </div>
 </div>
-</main>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script src="d3.min.js"></script>
-<script src="dash.js"></script>
-<script src="data.js"></script>
-<script src="draw.js"></script>
-<script>dash.start();</script>
+<script src="app.js"></script>
+<script src="pages.js"></script>
 </body>
 </html>

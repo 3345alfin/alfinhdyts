@@ -1,0 +1,21 @@
+{
+  "name": "Life OS — Asisten Pribadi",
+  "short_name": "Life OS",
+  "description": "Keuangan, pekerjaan, catatan dan kebiasaan dalam satu tempat, tersambung ke Notion.",
+  "lang": "id",
+  "start_url": "/#/beranda",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#14112b",
+  "theme_color": "#14112b",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Catat pengeluaran", "url": "/?catat=Pengeluaran#/beranda" },
+    { "name": "Catat pemasukan", "url": "/?catat=Pemasukan#/beranda" },
+    { "name": "To-do", "url": "/#/pekerjaan/todo" }
+  ]
+}
