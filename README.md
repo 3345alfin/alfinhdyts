@@ -1,17 +1,34 @@
-# alfinhdyts — portfolio
+# Life OS — dashboard pribadi
 
-A fully editable static portfolio with native WebGL 3D animation, responsive navigation, project dialogs and reduced-motion support. No dependencies, build step, tracking, paid services or external fonts. English demo content. Projects are explicitly labeled concepts; actual projects and contact details were not provided.
+Dashboard kehidupan (keuangan, kebiasaan, proyek, tugas, tabungan, tagihan, media kampus)
+yang membaca data langsung dari Notion **Life OS**. Website ini terkunci password:
+tanpa login, hanya halaman masuk yang bisa dibuka.
 
-## Preview
-Open index.html in a modern browser. WebGL is optional; a CPU-rendered 3D canvas fallback and a static SVG fallback are included.
+Berjalan di Cloudflare Pages paket gratis. Tidak ada build command; output directory root (`.`).
 
-## Publish on Cloudflare Pages
-1. Sign in to your own Cloudflare account, verify email and open Workers & Pages.
-2. Create a Pages project using Direct Upload. Choose project name `alfinhdyts` if available.
-3. Upload this folder or the provided ZIP and deploy. No build command is needed. The index.html file must be at the root of the upload.
-4. Open the assigned pages.dev URL. For a custom domain, use the project's Custom domains settings after registering a domain in your own account.
+## Cara kerja
 
-Alternatively, upload index.html to a GitHub repository and configure Cloudflare Pages Git integration: framework None, build command blank, output directory `.`.
+- `_worker.js`: server Cloudflare. Memeriksa login, lalu membaca 9 database Notion
+  lewat API resmi Notion dan mengirimnya ke halaman (`/api/data`, disimpan 60 detik).
+- `index.html`, `style.css`, `draw.js`, `data.js`, `dash.js`, `d3.min.js`: tampilan dan perhitungan.
+- Data keuangan tidak disimpan di repo ini. Semuanya dibaca dari Notion saat halaman dibuka.
 
-## Customize
-Edit index.html: the HTML contains text, projects and contact; CSS contains design; JavaScript contains the 3D geometry, shaders and interactions. Replace concept examples and add a real contact link only after confirming details. No database is required. Free hosting is subject to the provider's current terms and limits.
+## Pengaturan (sekali saja)
+
+1. **Integrasi Notion**: buka https://www.notion.so/profile/integrations → *New integration*
+   (Internal, hanya izin *Read content*). Salin *Internal Integration Secret*.
+2. Di Notion, buka halaman **Life OS** → menu `•••` → *Connections* → tambahkan integrasi tadi
+   (semua database di bawahnya ikut terbaca).
+3. Di Cloudflare: **Workers & Pages → alfinhdyts → Settings → Variables and Secrets**,
+   tambahkan untuk *Production*, keduanya bertipe **Secret**:
+   - `SITE_PASSWORD`: password untuk masuk ke website
+   - `NOTION_TOKEN`: secret integrasi Notion dari langkah 1
+4. **Deployments → … → Retry deployment** supaya variabel baru terpakai.
+
+Mengganti `SITE_PASSWORD` membuat semua sesi login lama otomatis keluar.
+
+## Catatan keamanan
+
+- Pakai password panjang yang tidak dipakai di tempat lain.
+- Token Notion hanya ada di Cloudflare (Secret), tidak pernah dikirim ke browser.
+- Jika variabel belum diatur, website menampilkan halaman "terkunci" (tidak membuka data).
