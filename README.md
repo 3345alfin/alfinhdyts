@@ -15,9 +15,14 @@ Bisa dipasang di iPhone: buka di Safari → Bagikan → **Tambah ke Layar Utama*
   dan menerima catatan otomatis dari Pintasan iPhone / Gmail (`/api/ingest`, pakai kunci otomatisasi).
 - `index.html`, `style.css`, `app.js`, `pages.js`, `d3.min.js`: tampilan.
 - `fitur.js`: Hari Ini (rencana, mode fokus, tutup hari), Kalender, Insight (prakiraan saldo, langganan terdeteksi, review mingguan), seret-lepas.
+- `fitur2.js`: Tanya Asisten, Utang & Piutang (patungan, pengingat WhatsApp), Daftar tunggu belanja, Kekayaan (bersih, aset & emas, dana darurat, zakat), tugas berulang, catat sekali ketuk, Kerjakan berikutnya, audit langganan, ekspor & cadangan.
 - `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png`: ikon aplikasi untuk iPhone.
 
 Data tidak disimpan di repo ini. Semuanya dibaca dari Notion saat halaman dibuka.
+
+## Database tambahan (opsional)
+
+Empat database baru ada di Life OS › Database: **Utang & Piutang**, **Daftar Tunggu Belanja**, **Aset**, dan **Riwayat Kekayaan**. Tugas punya kolom **Ulangi**, Langganan & Tagihan punya **Uji coba berakhir** dan **Pemakaian**. Bila halaman terkait menampilkan pesan "belum bisa dibaca", buka database itu di Notion → ••• → Koneksi → tambahkan koneksi integrasi situs ini. Bagian lain situs tetap berjalan walau database ini belum terhubung.
 
 ## Sinkron dua arah
 

@@ -16,7 +16,7 @@ const NOTION_VERSION = '2025-09-03';
 const COOKIE = 'lo_session';
 const SESSION_DAYS = 30;
 const CACHE_SECONDS = 60;
-const CACHE_KEY = 'https://life-os.internal/data-v2';
+const CACHE_KEY = 'https://life-os.internal/data-v3';
 const DEFAULT_TZ = '+07:00';
 
 const SOURCES = {
@@ -31,6 +31,11 @@ const SOURCES = {
   tagihan:  { ds: '436c7cef-c495-811a-bd51-000bcbd006f4' },
   target:   { ds: '436c7cef-c495-815e-b94e-000b3ecaedc3' },
   catatan:  { ds: '436c7cef-c495-8195-8918-000b729166d4', pages: 2 },
+  // Database tambahan (opsional: bila koneksi Notion belum punya akses, halaman lain tetap jalan).
+  utang:    { ds: '436c7cef-c495-81e8-8578-000b15c941ac', opt: true },
+  wish:     { ds: '436c7cef-c495-8121-aa17-000bfc793a4b', opt: true },
+  aset:     { ds: '436c7cef-c495-816e-a424-000b3f4624c1', opt: true },
+  nw:       { ds: '436c7cef-c495-818d-9177-000b95944a8f', opt: true, sorts: [{ property: 'Tanggal', direction: 'ascending' }] },
 };
 
 /* ---------- Notion → baris ---------- */
@@ -89,6 +94,7 @@ const MAP = {
   tugas: (P, page) => ({
     ...base(page), nama: pv(P['Nama']) || '', status: pv(P['Status']) || '', tenggat: day(pv(P['Tenggat'])),
     prioritas: pv(P['Prioritas']) || '', area: pv(P['Area']) || '', proyek: pv(P['Proyek']), fokus: num(pv(P['Fokus (menit)'])) || 0,
+    ulangi: pv(P['Ulangi']) || '',
   }),
   proyek: (P, page) => ({
     ...base(page), nama: pv(P['Nama']) || '', area: pv(P['Area']) || '', status: pv(P['Status']) || '',
@@ -108,12 +114,30 @@ const MAP = {
   tagihan: (P, page) => ({
     ...base(page), nama: pv(P['Nama']) || '', jumlah: num(pv(P['Jumlah'])), jatuh_tempo: day(pv(P['Jatuh tempo'])),
     siklus: pv(P['Siklus']) || '', aktif: pv(P['Aktif']) === true, autodebet: pv(P['Autodebet']) === true,
+    trial: day(pv(P['Uji coba berakhir'])), pakai: pv(P['Pemakaian']) || '',
   }),
   target: (P, page) => ({
     ...base(page), nama: pv(P['Nama']) || '', area: pv(P['Area']) || '', status: pv(P['Status']) || '',
     progres: num(pv(P['Progres (%)'])), periode: pv(P['Periode']) || '', tenggat: day(pv(P['Tenggat'])),
   }),
   catatan: (P, page) => ({ ...base(page), nama: pv(P['Nama']) || '', area: pv(P['Area']) || '', diproses: pv(P['Diproses']) === true }),
+  utang: (P, page) => ({
+    ...base(page), nama: pv(P['Nama']) || '', arah: pv(P['Arah']) || 'Piutang', jumlah: Number(pv(P['Jumlah'])) || 0,
+    terbayar: Number(pv(P['Terbayar'])) || 0, ket: pv(P['Keterangan']) || '', tanggal: day(pv(P['Tanggal'])),
+    jatuh_tempo: day(pv(P['Jatuh tempo'])), lunas: pv(P['Lunas']) === true, wa: pv(P['WhatsApp']) || '',
+  }),
+  wish: (P, page) => ({
+    ...base(page), nama: pv(P['Nama']) || '', harga: Number(pv(P['Harga'])) || 0, tunggu: num(pv(P['Tunggu (hari)'])) ?? 7,
+    ditambahkan: day(pv(P['Ditambahkan'])) || day(page.created_time), status: pv(P['Status']) || 'Menunggu', link: pv(P['Link']) || '', alasan: pv(P['Alasan']) || '',
+  }),
+  aset: (P, page) => ({
+    ...base(page), nama: pv(P['Nama']) || '', jenis: pv(P['Jenis']) || 'Lainnya', nilai: num(pv(P['Nilai'])), gram: num(pv(P['Gram'])),
+    harga_gram: num(pv(P['Harga per gram'])), likuid: pv(P['Likuid']) === true, catatan: pv(P['Catatan']) || '',
+  }),
+  nw: (P, page) => ({
+    ...base(page), nama: pv(P['Nama']) || '', tanggal: day(pv(P['Tanggal'])), aset: Number(pv(P['Aset'])) || 0,
+    utang: Number(pv(P['Utang'])) || 0, bersih: Number(pv(P['Bersih'])) || 0,
+  }),
 };
 
 /* ---------- Baris → Notion (untuk menulis) ---------- */
@@ -131,7 +155,7 @@ const WRITE = {
   pos: { nama: ['Nama', 'title'], target: ['Target dana', 'number'], tenggat: ['Tenggat', 'date'], status: ['Status', 'select'], prioritas: ['Prioritas', 'select'] },
   tugas: {
     nama: ['Nama', 'title'], status: ['Status', 'status'], tenggat: ['Tenggat', 'date'], prioritas: ['Prioritas', 'select'],
-    area: ['Area', 'select'], proyek: ['Proyek', 'relation'], fokus: ['Fokus (menit)', 'number'],
+    area: ['Area', 'select'], proyek: ['Proyek', 'relation'], fokus: ['Fokus (menit)', 'number'], ulangi: ['Ulangi', 'select'],
   },
   proyek: {
     nama: ['Nama', 'title'], status: ['Status', 'select'], area: ['Area', 'select'], prioritas: ['Prioritas', 'select'],
@@ -150,12 +174,26 @@ const WRITE = {
   tagihan: {
     nama: ['Nama', 'title'], jumlah: ['Jumlah', 'number'], jatuh_tempo: ['Jatuh tempo', 'date'], siklus: ['Siklus', 'select'],
     aktif: ['Aktif', 'checkbox'], autodebet: ['Autodebet', 'checkbox'],
+    trial: ['Uji coba berakhir', 'date'], pakai: ['Pemakaian', 'select'],
   },
   target: {
     nama: ['Nama', 'title'], area: ['Area', 'select'], status: ['Status', 'select'], progres: ['Progres (%)', 'number'],
     periode: ['Periode', 'select'], tenggat: ['Tenggat', 'date'],
   },
   catatan: { nama: ['Nama', 'title'], area: ['Area', 'select'], diproses: ['Diproses', 'checkbox'] },
+  utang: {
+    nama: ['Nama', 'title'], arah: ['Arah', 'select'], jumlah: ['Jumlah', 'number'], terbayar: ['Terbayar', 'number'], ket: ['Keterangan', 'rich_text'],
+    tanggal: ['Tanggal', 'date'], jatuh_tempo: ['Jatuh tempo', 'date'], lunas: ['Lunas', 'checkbox'], wa: ['WhatsApp', 'phone_number'],
+  },
+  wish: {
+    nama: ['Nama', 'title'], harga: ['Harga', 'number'], tunggu: ['Tunggu (hari)', 'number'], ditambahkan: ['Ditambahkan', 'date'],
+    status: ['Status', 'select'], link: ['Link', 'url'], alasan: ['Alasan', 'rich_text'],
+  },
+  aset: {
+    nama: ['Nama', 'title'], jenis: ['Jenis', 'select'], nilai: ['Nilai', 'number'], gram: ['Gram', 'number'],
+    harga_gram: ['Harga per gram', 'number'], likuid: ['Likuid', 'checkbox'], catatan: ['Catatan', 'rich_text'],
+  },
+  nw: { nama: ['Nama', 'title'], tanggal: ['Tanggal', 'date'], aset: ['Aset', 'number'], utang: ['Utang', 'number'], bersih: ['Bersih', 'number'] },
 };
 
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
@@ -173,6 +211,7 @@ function toProp(type, v) {
     case 'checkbox': return { checkbox: !!v };
     case 'relation': return { relation: empty ? [] : [{ id: String(v) }] };
     case 'url': return { url: empty ? null : clip(v, 1900) };
+    case 'phone_number': return { phone_number: empty ? null : clip(v, 60) };
     default: throw new Error('tipe tidak dikenal');
   }
 }
@@ -268,7 +307,7 @@ async function apiData(request, env, ctx) {
   }
   const datasets = await loadAll(env);
   const body = JSON.stringify({ ok: true, fetchedAt: new Date().toISOString(), datasets });
-  if (!Object.values(datasets).some((d) => d.error)) {
+  if (!Object.entries(datasets).some(([k, d]) => d.error && !SOURCES[k].opt)) {
     ctx.waitUntil(cache.put(key, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': `max-age=${CACHE_SECONDS}` } })));
   }
   return json(body, 200, true);

@@ -3,6 +3,12 @@
 
 /* ---------- Ikon ---------- */
 const ICONS = {
+  gem: '<path d="M6 3.5h12l3.5 5L12 20.5 2.5 8.5z"/><path d="M2.5 8.5h19M9 3.5 7.5 8.5 12 20.5 16.5 8.5 15 3.5"/>',
+  hourglass: '<path d="M6.5 3h11M6.5 21h11M7.5 3c0 4.5 4.5 6 4.5 9s-4.5 4.5-4.5 9M16.5 3c0 4.5-4.5 6-4.5 9s4.5 4.5 4.5 9"/>',
+  chat: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.2A2.5 2.5 0 0 1 4 13.5z"/><path d="M8.5 8.5h7M8.5 12h4.5"/>',
+  download: '<path d="M12 4v11M7 10.5l5 5 5-5M4.5 20h15"/>',
+  scale: '<path d="M12 4v16M7.5 20h9M5 7h14M5 7l-2.5 6a3 3 0 0 0 5 0zM19 7l-2.5 6a3 3 0 0 0 5 0z"/>',
+  users: '<circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.6M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>',
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   wallet: '<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="3.5" y="8" width="17" height="12" rx="2.5"/><circle cx="16" cy="14" r="1.2"/>',
   work: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7M3 12.5h18"/>',
@@ -97,7 +103,9 @@ const by = (f, dir = 1) => (a, b) => { const x = f(a), y = f(b); return x < y ? 
 const notionUrl = (id) => `https://www.notion.so/${String(id).replace(/-/g, '')}`;
 
 /* ---------- Data ---------- */
-const DS = ['trx', 'dompet', 'kategori', 'pos', 'tugas', 'proyek', 'konten', 'jurnal', 'tagihan', 'target', 'catatan'];
+const DS = ['trx', 'dompet', 'kategori', 'pos', 'tugas', 'proyek', 'konten', 'jurnal', 'tagihan', 'target', 'catatan', 'utang', 'wish', 'aset', 'nw'];
+// Database tambahan: bila koneksi Notion belum punya akses, hanya halamannya sendiri yang memberi tahu.
+const OPT_DS = new Set(['utang', 'wish', 'aset', 'nw']);
 const S = { data: Object.fromEntries(DS.map((k) => [k, []])), errors: {}, loaded: false, fetchedAt: null, ver: 0, busy: false,
   syncedAt: null, fullAt: 0, pending: new Set(), live: 'idle', dirty: false, flash: new Set() };
 const byId = (ds, id) => (id ? S.data[ds].find((r) => r.id === String(id).replace(/-/g, '')) : null);
@@ -140,7 +148,7 @@ async function load(fresh) {
 
 function setSync() {
   const el = $('#sync'); if (!el) return;
-  const bad = Object.keys(S.errors).length;
+  const bad = Object.keys(S.errors).filter((k) => !OPT_DS.has(k)).length;
   const off = !navigator.onLine;
   const t = S.syncedAt ? new Date(S.syncedAt) : S.fetchedAt;
   el.className = 'sync' + (S.busy ? '' : off || bad ? ' bad' : S.loaded ? ' ok live' : '');
@@ -148,9 +156,9 @@ function setSync() {
   el.querySelector('span').textContent = off ? 'Offline · menunggu koneksi' : S.busy ? 'Menyinkronkan…' : bad ? 'Sebagian gagal dimuat' : t ? `Live · ${pad(t.getHours())}.${pad(t.getMinutes())}.${pad(t.getSeconds())}` : '—';
   const al = $('#alert');
   if (bad) {
-    const first = Object.entries(S.errors)[0];
+    const first = Object.entries(S.errors).filter(([k]) => !OPT_DS.has(k))[0];
     al.hidden = false; al.className = 'alert bad';
-    al.textContent = `Sebagian data gagal dimuat (${Object.keys(S.errors).filter((k) => k !== '_').join(', ') || 'server'}): ${first[1]}`;
+    al.textContent = `Sebagian data gagal dimuat (${Object.keys(S.errors).filter((k) => k !== '_' && !OPT_DS.has(k)).join(', ') || 'server'}): ${first[1]}`;
   } else al.hidden = true;
 }
 
@@ -277,11 +285,13 @@ const ROUTES = {
   beranda: { title: 'Beranda', icon: 'home', short: 'Beranda', sec: 'Utama', tab: 1, key: 'b' },
   hariini: { title: 'Hari Ini', icon: 'sunrise', short: 'Hari Ini', tab: 1, key: 'h', tabs: [['rencana', 'Rencana hari'], ['fokus', 'Mode fokus'], ['tutup', 'Tutup hari']] },
   kalender: { title: 'Kalender', icon: 'calendar', short: 'Kalender', key: 'k' },
-  finansial: { title: 'Finansial', icon: 'wallet', short: 'Uang', sec: 'Kelola', tab: 1, key: 'f', tabs: [['ringkasan', 'Ringkasan'], ['transaksi', 'Transaksi'], ['pemasukan', 'Pemasukan'], ['pengeluaran', 'Pengeluaran'], ['tabungan', 'Tabungan'], ['langganan', 'Langganan & Tagihan'], ['anggaran', 'Anggaran'], ['dompet', 'Dompet']] },
+  finansial: { title: 'Finansial', icon: 'wallet', short: 'Uang', sec: 'Kelola', tab: 1, key: 'f', tabs: [['ringkasan', 'Ringkasan'], ['transaksi', 'Transaksi'], ['pemasukan', 'Pemasukan'], ['pengeluaran', 'Pengeluaran'], ['tabungan', 'Tabungan'], ['langganan', 'Langganan & Tagihan'], ['anggaran', 'Anggaran'], ['dompet', 'Dompet'], ['utang', 'Utang & Piutang'], ['tunggu', 'Daftar tunggu belanja']] },
+  kekayaan: { title: 'Kekayaan', icon: 'gem', short: 'Kekayaan', key: 'u', tabs: [['bersih', 'Kekayaan bersih'], ['aset', 'Aset & emas'], ['darurat', 'Dana darurat'], ['zakat', 'Zakat']] },
   pekerjaan: { title: 'Pekerjaan', icon: 'work', short: 'Kerja', tab: 1, key: 'p', tabs: [['todo', 'To-do'], ['proyek', 'Proyek'], ['konten', 'Konten Media'], ['target', 'Target']] },
   catatan: { title: 'Catatan & Jurnal', icon: 'note', short: 'Catatan', key: 'c', tabs: [['catatan', 'Catatan'], ['jurnal', 'Jurnal & Kebiasaan']] },
-  insight: { title: 'Insight', icon: 'trend', short: 'Insight', sec: 'Cerdas', key: 'i', tabs: [['keuangan', 'Keuangan & prakiraan'], ['produktivitas', 'Produktivitas'], ['review', 'Review mingguan']] },
-  asisten: { title: 'Asisten', icon: 'bot', short: 'Asisten', key: 'a', tabs: [['otomatis', 'Otomatisasi'], ['cek', 'Perlu dicek'], ['coba', 'Coba pembaca']] },
+  tanya: { title: 'Tanya Asisten', icon: 'chat', short: 'Tanya', sec: 'Cerdas', key: 't' },
+  insight: { title: 'Insight', icon: 'trend', short: 'Insight', key: 'i', tabs: [['keuangan', 'Keuangan & prakiraan'], ['produktivitas', 'Produktivitas'], ['review', 'Review mingguan']] },
+  asisten: { title: 'Asisten', icon: 'bot', short: 'Asisten', key: 'a', tabs: [['otomatis', 'Otomatisasi'], ['cek', 'Perlu dicek'], ['coba', 'Coba pembaca'], ['ekspor', 'Ekspor & cadangan']] },
 };
 const PAGES = {}; // diisi pages.js: PAGES['finansial/transaksi'] = { title, sub, render(), after() }
 const VIEW_STATE = {}; // filter per halaman
@@ -365,7 +375,7 @@ const SOURCE_PILL = { iPhone: 'blue', Gmail: 'red', 'Claude Duet': 'amber', Webs
 function trxRow(t, opt = {}) {
   const k = byId('kategori', t.kategori), w = byId('dompet', t.dompet), tw = byId('dompet', t.ke_dompet), p = byId('pos', t.pos);
   const ty = TYPE[t.jenis] || TYPE.Pengeluaran;
-  const sub = [t.jenis === 'Transfer' ? `${w ? w.nama : '?'} → ${tw ? tw.nama : '?'}` : t.jenis === 'Tabungan' ? (p ? p.nama : 'Tabungan') : k ? k.nama : 'Tanpa kategori',
+  const sub = [t.jenis === 'Transfer' ? `${w ? w.nama : 'luar'} → ${tw ? tw.nama : 'luar'}` : t.jenis === 'Tabungan' ? (p ? p.nama : 'Tabungan') : k ? k.nama : 'Tanpa kategori',
     t.jenis !== 'Transfer' && w ? w.nama : '', opt.date ? fmtDate(t.tanggal) : timeOf(t.waktu)].filter(Boolean).join(' · ');
   return `<li class="row click" data-act="edit" data-ds="trx" data-id="${t.id}">
     <span class="av ${ty.cls}">${catEmoji(k && k.nama, t.jenis)}</span>
@@ -518,7 +528,8 @@ const FORMS = {
       { k: 'prioritas', type: 'select', label: 'Prioritas', half: true, options: PRIOS, def: 'Sedang' },
       { k: 'tenggat', type: 'date', label: 'Tenggat', half: true },
       { k: 'area', type: 'select', label: 'Area', half: true, options: AREAS, blank: '—' },
-      { k: 'proyek', type: 'select', label: 'Proyek', options: () => rel('proyek'), blank: '— Tidak ada —' },
+      { k: 'proyek', type: 'select', label: 'Proyek', half: true, options: () => rel('proyek'), blank: '— Tidak ada —' },
+      { k: 'ulangi', type: 'select', label: 'Ulangi', half: true, options: ['Harian', 'Hari kerja', 'Mingguan', 'Bulanan', 'Tahunan'], blank: 'Tidak berulang' },
     ],
   },
   proyek: {
@@ -571,8 +582,49 @@ const FORMS = {
       { k: 'jumlah', type: 'money', label: 'Jumlah per tagihan' },
       { k: 'siklus', type: 'select', label: 'Siklus', half: true, options: ['Bulanan', 'Tahunan', 'Mingguan', 'Sekali'], def: 'Bulanan' },
       { k: 'jatuh_tempo', type: 'date', label: 'Jatuh tempo berikutnya', half: true },
+      { k: 'pakai', type: 'select', label: 'Seberapa sering dipakai', half: true, options: ['Sering', 'Kadang', 'Jarang'], blank: '—' },
+      { k: 'trial', type: 'date', label: 'Uji coba gratis berakhir', half: true },
       { k: 'autodebet', type: 'check', label: 'Autodebet', half: true },
       { k: 'aktif', type: 'check', label: 'Aktif', half: true, def: true },
+    ],
+  },
+  utang: {
+    title: (r) => (r.id ? (r.arah === 'Utang' ? 'Ubah utang' : 'Ubah piutang') : 'Catat utang / piutang'),
+    fields: [
+      { k: 'arah', type: 'seg', options: ['Piutang', 'Utang'], def: 'Piutang' },
+      { k: 'nama', label: (v) => (v.arah === 'Utang' ? 'Saya berutang ke' : 'Yang berutang ke saya'), req: true, ph: 'Nama orang' },
+      { k: 'jumlah', type: 'money', label: 'Jumlah', req: true, half: true },
+      { k: 'terbayar', type: 'money', label: 'Sudah dibayar', half: true, show: (v) => !!v.id },
+      { k: 'ket', label: 'Keterangan', ph: 'mis. Pinjam untuk servis motor', half: true },
+      { k: 'tanggal', type: 'date', label: 'Tanggal', half: true, def: () => today() },
+      { k: 'jatuh_tempo', type: 'date', label: 'Janji dibayar', half: true },
+      { k: 'wa', label: 'No. WhatsApp (untuk pengingat)', half: true, ph: '08xxxxxxxxxx' },
+      { k: 'dompet', type: 'select', label: (v) => (v.arah === 'Utang' ? 'Uangnya masuk ke dompet' : 'Uangnya keluar dari dompet'), options: () => rel('dompet'), blank: '— Jangan ubah saldo dompet —', show: (v) => !v.id },
+      { k: 'lunas', type: 'check', label: 'Lunas', show: (v) => !!v.id },
+    ],
+  },
+  wish: {
+    title: (r) => (r.id ? 'Ubah daftar tunggu' : 'Tahan dulu sebelum beli'),
+    fields: [
+      { k: 'nama', label: 'Barang yang ingin dibeli', req: true, ph: 'mis. Sepatu lari, headphone' },
+      { k: 'harga', type: 'money', label: 'Harga', req: true },
+      { k: 'tunggu', type: 'select', label: 'Tunggu dulu', half: true, options: [['1', '1 hari'], ['3', '3 hari'], ['7', '7 hari'], ['30', '30 hari']], def: '7' },
+      { k: 'ditambahkan', type: 'date', label: 'Mulai ditahan', half: true, def: () => today() },
+      { k: 'link', label: 'Link toko (opsional)', ph: 'https://' },
+      { k: 'alasan', type: 'textarea', label: 'Kenapa ingin membelinya?', ph: 'Menulis alasan membantu menilai: butuh atau sekadar ingin.' },
+      { k: 'status', type: 'select', label: 'Status', half: true, options: ['Menunggu', 'Dibeli', 'Batal'], def: 'Menunggu', show: (v) => !!v.id },
+    ],
+  },
+  aset: {
+    title: (r) => (r.id ? 'Ubah aset' : 'Aset baru'),
+    fields: [
+      { k: 'nama', label: 'Nama aset', req: true, ph: 'mis. Emas Antam, Reksa dana, Motor' },
+      { k: 'jenis', type: 'select', label: 'Jenis', half: true, options: ['Emas', 'Investasi', 'Deposito', 'Properti', 'Kendaraan', 'Lainnya'], def: 'Emas' },
+      { k: 'likuid', type: 'check', label: 'Bisa dicairkan cepat (dana darurat)', half: true },
+      { k: 'gram', type: 'number', label: 'Berat (gram)', half: true, show: (v) => v.jenis === 'Emas' },
+      { k: 'harga_gram', type: 'money', label: 'Harga jual per gram', half: true, show: (v) => v.jenis === 'Emas' },
+      { k: 'nilai', type: 'money', label: (v) => (v.jenis === 'Emas' ? 'Nilai (kosongkan: dihitung gram × harga)' : 'Nilai sekarang') },
+      { k: 'catatan', label: 'Catatan', ph: 'mis. disimpan di Pegadaian / platform' },
     ],
   },
   pos: {
@@ -786,10 +838,14 @@ function renderCmdk(q) {
     { t: 'Ciutkan / lebarkan sidebar', act: 'side', ic: 'menu' }, { t: 'Mode privasi (sembunyikan nominal)', act: 'privat', ic: 'eye' },
     { t: 'Ganti tema terang / gelap', act: 'tema', ic: 'moon' }, { t: 'Tema ikuti perangkat', act: 'tema-auto', ic: 'sun' },
     { t: 'Urungkan langkah terakhir', act: 'undo', ic: 'undo' }, { t: 'Pintasan keyboard', act: 'help', ic: 'keyboard' },
+    { t: 'Catat utang / piutang', act: 'new', ds: 'utang', ic: 'users' }, { t: 'Patungan / bagi tagihan', act: 'patungan', ic: 'users' },
+    { t: 'Tahan dulu sebelum beli (daftar tunggu)', act: 'new', ds: 'wish', ic: 'hourglass' }, { t: 'Aset / emas baru', act: 'new', ds: 'aset', ic: 'gem' },
+    { t: 'Simpan potret kekayaan bulan ini', act: 'nw-snap', ic: 'gem' }, { t: 'Unduh cadangan semua data', act: 'ekspor-json', ic: 'download' },
   ];
   let html = '';
   const m = (t) => !s || t.toLowerCase().includes(s);
-  if (s && /\d/.test(s) && !/^(t|tugas|todo)\s/i.test(s)) html += `<div class="grp">Catat cepat</div><button data-act="smart-cmd" data-text="${esc(q)}">${icon('zap')}Catat “${esc(q)}”<span class="s">Enter</span></button>`;
+  if (window.looksLikeQuestion && looksLikeQuestion(q)) html += `<div class="grp">Tanya asisten</div><button data-act="tanya-cmd" data-text="${esc(q)}">${icon('chat')}Tanya: “${esc(q)}”<span class="s">Enter</span></button>`;
+  if (s && /\d/.test(s) && !/^(t|tugas|todo)\s/i.test(s) && !(window.looksLikeQuestion && looksLikeQuestion(q))) html += `<div class="grp">Catat cepat</div><button data-act="smart-cmd" data-text="${esc(q)}">${icon('zap')}Catat “${esc(q)}”<span class="s">Enter</span></button>`;
   const c1 = cmds.filter((c) => m(c.t));
   const tq = /^(t|tugas|todo)\s+(.{2,})$/i.exec(q.trim());
   if (tq) html += `<div class="grp">Tugas cepat</div><button data-act="task-cmd" data-text="${esc(tq[2])}">${icon('check')}Buat tugas “${esc(tq[2])}”<span class="s">Enter</span></button>`;
@@ -804,6 +860,9 @@ function renderCmdk(q) {
     for (const t of S.data.konten) if (t.nama.toLowerCase().includes(s)) hits.push({ ds: 'konten', id: t.id, t: t.nama, s: t.status, ic: 'video' });
     for (const t of S.data.catatan) if (t.nama.toLowerCase().includes(s)) hits.push({ ds: 'catatan', id: t.id, t: t.nama, s: t.area, ic: 'note' });
     for (const t of S.data.tagihan) if (t.nama.toLowerCase().includes(s)) hits.push({ ds: 'tagihan', id: t.id, t: t.nama, s: t.siklus, ic: 'repeat' });
+    for (const t of S.data.utang) if (t.nama.toLowerCase().includes(s) || t.ket.toLowerCase().includes(s)) hits.push({ ds: 'utang', id: t.id, t: `${t.arah}: ${t.nama}`, s: rp(t.jumlah - t.terbayar), ic: 'users' });
+    for (const t of S.data.wish) if (t.nama.toLowerCase().includes(s)) hits.push({ ds: 'wish', id: t.id, t: t.nama, s: t.status, ic: 'hourglass' });
+    for (const t of S.data.aset) if (t.nama.toLowerCase().includes(s)) hits.push({ ds: 'aset', id: t.id, t: t.nama, s: t.jenis, ic: 'gem' });
     if (hits.length) html += `<div class="grp">Data</div>` + hits.slice(0, 12).map((h) => `<button data-act="edit" data-ds="${h.ds}" data-id="${h.id}">${icon(h.ic)}${esc(h.t)}<span class="s">${esc(h.s || '')}</span></button>`).join('');
   }
   $('#cmdk-list').innerHTML = html || '<div class="empty">Tidak ada hasil.</div>';
@@ -832,7 +891,7 @@ function togglePriv() {
 }
 const SHORTCUTS = [
   ['Ctrl K  atau  /', 'Cari & jalankan perintah'], ['C', 'Catat cepat (transaksi, tugas, dll.)'], ['T', 'Tugas baru'], ['N', 'Catatan baru'],
-  ['G lalu B / H / K', 'Buka Beranda / Hari Ini / Kalender'], ['G lalu F / P / C', 'Buka Finansial / Pekerjaan / Catatan'], ['G lalu I / A', 'Buka Insight / Asisten'],
+  ['G lalu B / H / K', 'Buka Beranda / Hari Ini / Kalender'], ['G lalu F / P / C', 'Buka Finansial / Pekerjaan / Catatan'], ['G lalu I / A', 'Buka Insight / Asisten'], ['G lalu T / U', 'Buka Tanya Asisten / Kekayaan'],
   ['[', 'Ciutkan / lebarkan sidebar'], ['Shift P', 'Mode privasi (sembunyikan nominal)'], ['Ctrl Z', 'Urungkan langkah terakhir'], ['R', 'Sinkronkan sekarang'],
   ['F', 'Mulai / jeda timer fokus'], ['?', 'Tampilkan daftar ini'], ['Esc', 'Tutup jendela'],
 ];

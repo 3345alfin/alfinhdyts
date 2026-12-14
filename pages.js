@@ -80,7 +80,7 @@ PAGES.beranda = {
       <section class="card hero s5">
         <div class="card-h"><h3>${icon('wallet')}Total saldo</h3><a class="btn btn-sm" href="#/finansial/dompet">${c.wallets.length} dompet</a></div>
         <div class="hero-num">${rp(c.saldo)}</div>
-        <div class="sub">+ tabungan ${rps(c.tabungan)} · kekayaan bersih ${rps(c.saldo + c.tabungan)}</div>
+        <div class="sub">+ tabungan ${rps(c.tabungan)} · <a class="link" href="#/kekayaan/bersih" style="color:inherit">kekayaan bersih ${rps(typeof wealth === 'function' ? wealth().bersih : c.saldo + c.tabungan)} →</a></div>
         <div class="chart" id="ch-trend" style="margin-top:10px"></div>
         <div class="hero-row"><div><span>Masuk ${monthLabel(c.mk)}</span><b>${rps(c.cur.masuk)}</b></div><div><span>Keluar</span><b>${rps(c.cur.keluar)}</b></div><div><span>Ditabung</span><b>${rps(c.cur.tabung)}</b></div></div>
       </section>
