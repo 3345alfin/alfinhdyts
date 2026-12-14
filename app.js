@@ -282,22 +282,25 @@ function calc() {
 
 /* ---------- Navigasi ---------- */
 const ROUTES = {
-  beranda: { title: 'Beranda', icon: 'home', short: 'Beranda', sec: 'Utama', tab: 1, key: 'b' },
-  hariini: { title: 'Hari Ini', icon: 'sunrise', short: 'Hari Ini', tab: 1, key: 'h', tabs: [['rencana', 'Rencana hari'], ['fokus', 'Mode fokus'], ['tutup', 'Tutup hari']] },
-  kalender: { title: 'Kalender', icon: 'calendar', short: 'Kalender', key: 'k' },
-  finansial: { title: 'Finansial', icon: 'wallet', short: 'Uang', sec: 'Kelola', tab: 1, key: 'f', tabs: [['ringkasan', 'Ringkasan'], ['transaksi', 'Transaksi'], ['pemasukan', 'Pemasukan'], ['pengeluaran', 'Pengeluaran'], ['tabungan', 'Tabungan'], ['langganan', 'Langganan & Tagihan'], ['anggaran', 'Anggaran'], ['dompet', 'Dompet'], ['utang', 'Utang & Piutang'], ['tunggu', 'Daftar tunggu belanja']] },
+  beranda: { title: 'Beranda', icon: 'home', short: 'Beranda', tab: 1, key: 'b' },
+  hariini: { title: 'Agenda', icon: 'calendar', short: 'Agenda', tab: 1, key: 'h', tabs: [['rencana', 'Hari ini'], ['kalender', 'Kalender'], ['fokus', 'Mode fokus'], ['tutup', 'Tutup hari']] },
+  finansial: { title: 'Finansial', icon: 'wallet', short: 'Uang', tab: 1, key: 'f', tabs: [['ringkasan', 'Ringkasan'], ['transaksi', 'Transaksi'], ['pemasukan', 'Pemasukan'], ['pengeluaran', 'Pengeluaran'], ['tabungan', 'Tabungan'], ['langganan', 'Langganan & Tagihan'], ['anggaran', 'Anggaran'], ['dompet', 'Dompet'], ['utang', 'Utang & Piutang'], ['tunggu', 'Daftar tunggu belanja']] },
   kekayaan: { title: 'Kekayaan', icon: 'gem', short: 'Kekayaan', key: 'u', tabs: [['bersih', 'Kekayaan bersih'], ['aset', 'Aset & emas'], ['darurat', 'Dana darurat'], ['zakat', 'Zakat']] },
   pekerjaan: { title: 'Pekerjaan', icon: 'work', short: 'Kerja', tab: 1, key: 'p', tabs: [['todo', 'To-do'], ['proyek', 'Proyek'], ['konten', 'Konten Media'], ['target', 'Target']] },
   catatan: { title: 'Catatan & Jurnal', icon: 'note', short: 'Catatan', key: 'c', tabs: [['catatan', 'Catatan'], ['jurnal', 'Jurnal & Kebiasaan']] },
-  tanya: { title: 'Tanya Asisten', icon: 'chat', short: 'Tanya', sec: 'Cerdas', key: 't' },
-  insight: { title: 'Insight', icon: 'trend', short: 'Insight', key: 'i', tabs: [['keuangan', 'Keuangan & prakiraan'], ['produktivitas', 'Produktivitas'], ['review', 'Review mingguan']] },
-  asisten: { title: 'Asisten', icon: 'bot', short: 'Asisten', key: 'a', tabs: [['otomatis', 'Otomatisasi'], ['cek', 'Perlu dicek'], ['coba', 'Coba pembaca'], ['ekspor', 'Ekspor & cadangan']] },
+  asisten: { title: 'Asisten & Insight', icon: 'bot', short: 'Asisten', key: 'a', tabs: [['tanya', 'Tanya'], ['keuangan', 'Insight uang'], ['produktivitas', 'Produktivitas'], ['review', 'Review mingguan'], ['otomatis', 'Otomatisasi'], ['cek', 'Perlu dicek'], ['coba', 'Coba pembaca'], ['ekspor', 'Ekspor & cadangan']] },
+  pengaturan: { title: 'Pengaturan', icon: 'gear', short: 'Pengaturan', key: 's', hide: 1, tabs: [['notifikasi', 'Notifikasi'], ['google', 'Google Calendar']] },
 };
+// Alamat lama tetap berfungsi setelah menu dirampingkan.
+const ALIAS = { kalender: 'hariini/kalender', tanya: 'asisten/tanya', insight: 'asisten/keuangan', 'insight/keuangan': 'asisten/keuangan', 'insight/produktivitas': 'asisten/produktivitas', 'insight/review': 'asisten/review' };
+const ALIAS_KEY = { k: 'hariini/kalender', t: 'asisten/tanya', i: 'asisten/keuangan' };
 const PAGES = {}; // diisi pages.js: PAGES['finansial/transaksi'] = { title, sub, render(), after() }
 const VIEW_STATE = {}; // filter per halaman
 
 function route() {
-  const [a, b] = location.hash.replace(/^#\/?/, '').split('/');
+  let [a, b] = location.hash.replace(/^#\/?/, '').split('/');
+  const al = ALIAS[b ? `${a}/${b}` : a] || ALIAS[a];
+  if (al) [a, b] = al.split('/');
   const r = ROUTES[a] ? a : 'beranda';
   const tabs = ROUTES[r].tabs;
   const t = tabs ? (tabs.find((x) => x[0] === b) ? b : tabs[0][0]) : '';
@@ -309,14 +312,13 @@ function renderNav() {
   const c = S.loaded ? calc() : null;
   const badge = (k) => {
     if (!c) return '';
-    const n = k === 'pekerjaan' || k === 'hariini' ? c.overdue.length + c.dueToday.length : k === 'asisten' ? c.review.length : k === 'finansial' ? c.billsSoon.filter((b) => b.sisa <= 3).length : 0;
+    const n = k === 'hariini' ? c.overdue.length + c.dueToday.length : k === 'asisten' ? c.review.length : k === 'finansial' ? c.billsSoon.filter((b) => b.sisa <= 3).length : 0;
     return n ? `<span class="badge">${n}</span>` : '';
   };
   let html = '';
   for (const [k, v] of Object.entries(ROUTES)) {
-    if (v.sec) html += `<div class="nav-sec">${esc(v.sec)}</div>`;
+    if (v.hide) continue;
     html += `<a href="#/${k}" title="${esc(v.title)} (G lalu ${v.key.toUpperCase()})" ${k === r ? 'aria-current="page"' : ''}>${icon(v.icon)}<span class="lbl">${esc(v.title)}</span>${badge(k)}</a>`;
-    if (k === r && v.tabs) for (const [tk, tl] of v.tabs) html += `<a class="sub" href="#/${k}/${tk}" ${tk === t ? 'aria-current="page"' : ''}>${esc(tl)}</a>`;
   }
   $('#nav').innerHTML = html;
   $('#tabbar').innerHTML = Object.entries(ROUTES).filter(([, v]) => v.tab).map(([k, v]) => `<a href="#/${k}" ${k === r ? 'aria-current="page"' : ''}>${icon(v.icon)}${esc(v.short)}${badge(k)}</a>`).join('')
@@ -527,6 +529,7 @@ const FORMS = {
       { k: 'status', type: 'select', label: 'Status', half: true, options: ['Inbox', 'To-do', 'Dikerjakan', 'Revisi', 'Menunggu', 'Selesai'], def: 'To-do' },
       { k: 'prioritas', type: 'select', label: 'Prioritas', half: true, options: PRIOS, def: 'Sedang' },
       { k: 'tenggat', type: 'date', label: 'Tenggat', half: true },
+      { k: 'jam', type: 'time', label: 'Jam (opsional, untuk pengingat)', half: true },
       { k: 'area', type: 'select', label: 'Area', half: true, options: AREAS, blank: '—' },
       { k: 'proyek', type: 'select', label: 'Proyek', half: true, options: () => rel('proyek'), blank: '— Tidak ada —' },
       { k: 'ulangi', type: 'select', label: 'Ulangi', half: true, options: ['Harian', 'Hari kerja', 'Mingguan', 'Bulanan', 'Tahunan'], blank: 'Tidak berulang' },
@@ -677,6 +680,7 @@ function fieldHtml(f, v) {
     case 'money': ctl = `<div class="money"><input class="input" ${name} inputmode="numeric" autocomplete="off" value="${val ? nf.format(val) : ''}" ${f.req ? 'required' : ''} placeholder="0"></div>`; break;
     case 'select': ctl = `<select class="select" ${name}>${opts(typeof f.options === 'function' ? f.options(v) : f.options, val, f.blank)}</select>`; break;
     case 'date': ctl = `<input class="input" type="date" ${name} value="${esc(String(val || '').slice(0, 10))}">`; break;
+    case 'time': ctl = `<input class="input" type="time" ${name} value="${esc(String(val || '').slice(0, 5))}">`; break;
     case 'number': ctl = `<input class="input" type="number" inputmode="decimal" ${name} value="${val ?? ''}">`; break;
     case 'textarea': ctl = `<textarea class="textarea" ${name} ${f.req ? 'required' : ''} placeholder="${esc(f.ph || '')}">${esc(val || '')}</textarea>`; break;
     case 'check': return `<label class="check" ${f.half ? '' : 'style="grid-column:1/-1"'}><input type="checkbox" ${name} ${val ? 'checked' : ''}>${esc(label)}</label>`;
@@ -834,7 +838,7 @@ function renderCmdk(q) {
     { t: 'Catat pengeluaran', act: 'new', ds: 'trx', jenis: 'Pengeluaran', ic: 'arrowUp' }, { t: 'Catat pemasukan', act: 'new', ds: 'trx', jenis: 'Pemasukan', ic: 'arrowDown' },
     { t: 'Tugas baru', act: 'new', ds: 'tugas', ic: 'check' }, { t: 'Catatan cepat', act: 'new', ds: 'catatan', ic: 'note' },
     { t: 'Langganan / tagihan baru', act: 'new', ds: 'tagihan', ic: 'repeat' }, { t: 'Sinkronkan sekarang dengan Notion', act: 'refresh', ic: 'refresh' },
-    { t: 'Mulai fokus 25 menit', act: 'fokus-mulai', ic: 'timer' }, { t: 'Review mingguan', act: 'go', href: '#/insight/review', ic: 'trend' },
+    { t: 'Mulai fokus 25 menit', act: 'fokus-mulai', ic: 'timer' }, { t: 'Review mingguan', act: 'go', href: '#/asisten/review', ic: 'trend' },
     { t: 'Ciutkan / lebarkan sidebar', act: 'side', ic: 'menu' }, { t: 'Mode privasi (sembunyikan nominal)', act: 'privat', ic: 'eye' },
     { t: 'Ganti tema terang / gelap', act: 'tema', ic: 'moon' }, { t: 'Tema ikuti perangkat', act: 'tema-auto', ic: 'sun' },
     { t: 'Urungkan langkah terakhir', act: 'undo', ic: 'undo' }, { t: 'Pintasan keyboard', act: 'help', ic: 'keyboard' },
@@ -949,8 +953,10 @@ document.addEventListener('click', (ev) => {
   if (fn) { ev.preventDefault(); fn(el, ev); }
 });
 document.addEventListener('submit', (ev) => {
+  // Semua formulir di aplikasi diproses lewat JavaScript; jangan pernah kirim native (isi bisa bocor ke URL).
+  ev.preventDefault();
   const f = ev.target.closest('form[data-form]');
-  if (f) { ev.preventDefault(); saveForm(f); }
+  if (f) saveForm(f);
 });
 document.addEventListener('change', (ev) => { if (window.PAGE_CHANGE) window.PAGE_CHANGE(ev); });
 document.addEventListener('input', (ev) => {
@@ -971,7 +977,8 @@ document.addEventListener('keydown', (ev) => {
     const k = ev.key;
     if (Date.now() - gKey < 1200) {
       const hit = Object.entries(ROUTES).find(([, v]) => v.key === k.toLowerCase());
-      gKey = 0; if (hit) { ev.preventDefault(); location.hash = `#/${hit[0]}`; } return;
+      const al = ALIAS_KEY[k.toLowerCase()];
+      gKey = 0; if (al || hit) { ev.preventDefault(); location.hash = `#/${al || hit[0]}`; } return;
     }
     if (k === 'g' || k === 'G') { gKey = Date.now(); return; }
     const map = { '/': openCmdk, c: openAdd, t: () => openForm('tugas'), n: () => openForm('catatan'), '[': toggleSide, '?': openHelp, r: ACT.refresh, P: togglePriv, f: () => ACT['fokus-toggle'] && ACT['fokus-toggle']() };

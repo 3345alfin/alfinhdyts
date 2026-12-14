@@ -30,10 +30,13 @@
     </div>
     <nav class="nav" id="nav"></nav>
     <div class="side-foot">
-      <button type="button" class="side-btn" data-act="cmdk" title="Cari & perintah (Ctrl K)"><span class="ic" data-ic="search"></span><span class="lbl">Cari &amp; perintah</span><kbd>Ctrl K</kbd></button>
-      <button type="button" class="side-btn" data-act="help" title="Pintasan keyboard (?)"><span class="ic" data-ic="keyboard"></span><span class="lbl">Pintasan keyboard</span><kbd>?</kbd></button>
-      <a class="side-btn" href="https://www.notion.so/436c7cefc4958158815bd1721ea0cb47" target="_blank" rel="noopener" title="Buka Notion"><span class="ic" data-ic="notion"></span><span class="lbl">Buka Notion</span></a>
-      <a class="side-btn" href="/logout" title="Keluar"><span class="ic" data-ic="logout"></span><span class="lbl">Keluar</span></a>
+      <div class="side-tools">
+        <button type="button" class="side-ic" data-act="cmdk" title="Cari &amp; perintah (Ctrl K)" aria-label="Cari dan perintah"><span class="ic" data-ic="search"></span></button>
+        <a class="side-ic" href="#/pengaturan" title="Pengaturan: notifikasi &amp; Google Calendar (G lalu S)" aria-label="Pengaturan"><span class="ic" data-ic="gear"></span></a>
+        <button type="button" class="side-ic" data-act="help" title="Pintasan keyboard (?)" aria-label="Pintasan keyboard"><span class="ic" data-ic="keyboard"></span></button>
+        <a class="side-ic" href="https://www.notion.so/436c7cefc4958158815bd1721ea0cb47" target="_blank" rel="noopener" title="Buka Notion" aria-label="Buka Notion"><span class="ic" data-ic="notion"></span></a>
+        <a class="side-ic" href="/logout" title="Keluar" aria-label="Keluar"><span class="ic" data-ic="logout"></span></a>
+      </div>
       <div class="sync" id="sync"><i></i><span>Memuat…</span></div>
     </div>
   </aside>
@@ -49,6 +52,7 @@
       </div>
       <div class="top-r">
         <button type="button" class="icon-btn" data-act="cmdk" aria-label="Cari"><span class="ic" data-ic="search"></span></button>
+        <button type="button" class="icon-btn bell" data-act="notif" aria-label="Pusat pengingat" title="Pusat pengingat"><span class="ic" data-ic="bell"></span><b class="bell-n" id="bell-n" hidden></b></button>
         <button type="button" class="icon-btn" data-act="privat" aria-label="Mode privasi: sembunyikan nominal" title="Sembunyikan nominal (Shift P)"><span class="ic" data-ic="eye"></span></button>
         <button type="button" class="icon-btn only-d" data-act="tema" aria-label="Ganti tema terang / gelap" title="Tema terang / gelap"><span class="ic" data-ic="moon"></span></button>
         <button type="button" class="icon-btn" data-act="refresh" aria-label="Sinkronkan sekarang" title="Sinkronkan sekarang"><span class="ic" data-ic="refresh"></span></button>
@@ -89,5 +93,6 @@
 <script src="pages.js"></script>
 <script src="fitur.js"></script>
 <script src="fitur2.js"></script>
+<script src="fitur3.js"></script>
 </body>
 </html>

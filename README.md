@@ -16,6 +16,8 @@ Bisa dipasang di iPhone: buka di Safari → Bagikan → **Tambah ke Layar Utama*
 - `index.html`, `style.css`, `app.js`, `pages.js`, `d3.min.js`: tampilan.
 - `fitur.js`: Hari Ini (rencana, mode fokus, tutup hari), Kalender, Insight (prakiraan saldo, langganan terdeteksi, review mingguan), seret-lepas.
 - `fitur2.js`: Tanya Asisten, Utang & Piutang (patungan, pengingat WhatsApp), Daftar tunggu belanja, Kekayaan (bersih, aset & emas, dana darurat, zakat), tugas berulang, catat sekali ketuk, Kerjakan berikutnya, audit langganan, ekspor & cadangan.
+- `fitur3.js`: Google Calendar (acara di Kalender, Linimasa & blok waktu, Jadwal berikutnya), notifikasi (lonceng Pusat pengingat, halaman Pengaturan), jam pada tugas, input suara di pencarian.
+- `sw.js`: service worker untuk menampilkan notifikasi push. Tidak menyimpan cache data.
 - `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png`: ikon aplikasi untuk iPhone.
 
 Data tidak disimpan di repo ini. Semuanya dibaca dari Notion saat halaman dibuka.
@@ -23,6 +25,24 @@ Data tidak disimpan di repo ini. Semuanya dibaca dari Notion saat halaman dibuka
 ## Database tambahan (opsional)
 
 Empat database baru ada di Life OS › Database: **Utang & Piutang**, **Daftar Tunggu Belanja**, **Aset**, dan **Riwayat Kekayaan**. Tugas punya kolom **Ulangi**, Langganan & Tagihan punya **Uji coba berakhir** dan **Pemakaian**. Bila halaman terkait menampilkan pesan "belum bisa dibaca", buka database itu di Notion → ••• → Koneksi → tambahkan koneksi integrasi situs ini. Bagian lain situs tetap berjalan walau database ini belum terhubung.
+
+## Menu
+
+Tujuh menu utama: Beranda, Agenda (Hari ini, Kalender, Mode fokus, Tutup hari), Finansial, Kekayaan,
+Pekerjaan, Catatan & Jurnal, Asisten & Insight. Pengaturan, pencarian, pintasan, Notion, dan Keluar ada di
+baris ikon bawah sidebar. Alamat lama (`#/kalender`, `#/tanya`, `#/insight/...`) otomatis dialihkan.
+
+## Google Calendar & notifikasi
+
+- Database **Sistem Life OS** (Life OS › Database) menyimpan perangkat penerima notifikasi, salinan agenda Google,
+  status jembatan, dan kunci VAPID. Jangan diubah manual.
+- **Jembatan Google**: satu Google Apps Script di akun Google sendiri (kode di **Pengaturan → Google Calendar**)
+  berjalan tiap 10 menit. Ia mencatat email bank dari Gmail, mengirim acara Google Calendar (7 hari lalu s/d 60 hari ke depan)
+  ke `/api/tick`, menyalin tugas/tagihan/utang/konten/proyek ke kalender Google bernama **Life OS**, dan (opsional) mengirim email pengingat.
+- `/api/tick` tidak butuh login, tetapi butuh kunci otomatisasi (sama dengan `/api/ingest`). Setiap panggilan
+  memeriksa pengingat jatuh tempo lalu mengirim push (Web Push + VAPID, terenkripsi aes128gcm) ke perangkat terdaftar.
+  Alamat push hanya boleh ke layanan push resmi (Google, Mozilla, Apple, Microsoft).
+- Notifikasi diaktifkan per perangkat di **Pengaturan → Notifikasi**. iPhone: tambahkan ke Layar Utama dulu, lalu buka dari ikon.
 
 ## Sinkron dua arah
 
@@ -63,3 +83,8 @@ diberi centang **Perlu cek** dan muncul di **Asisten → Perlu dicek**.
 - Token Notion hanya ada di Cloudflare (Secret), tidak pernah dikirim ke browser.
 - Penulisan data hanya bisa dari halaman website ini sendiri (cek asal permintaan + header khusus).
 - Jika variabel belum diatur, website menampilkan halaman "terkunci" (tidak membuka data).
+- Login: 5 kali salah dari satu IP → IP itu ditahan 15 menit. Logout dari situs lain ditolak.
+- Content-Security-Policy hanya mengizinkan skrip milik situs ini. Skrip tema kecil di `index.html` diizinkan lewat
+  hash SHA-256 di `_worker.js` (konstanta `CSP`): **bila skrip itu diubah, hash-nya wajib diperbarui**.
+- Kunci otomatisasi hanya diterima lewat header `Authorization` atau isi JSON, tidak lewat alamat URL.
+- Hasil audit keamanan: `AUDIT-KEAMANAN.md`.

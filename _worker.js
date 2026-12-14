@@ -8,15 +8,17 @@
  *   SITE_PASSWORD  password untuk masuk ke website ini
  *   NOTION_TOKEN   token integrasi internal Notion (ntn_...)
  *
- * /api/ingest tidak butuh login, tetapi butuh kunci otomatisasi. Kunci itu
+ * /api/ingest dan /api/tick tidak butuh login, tetapi butuh kunci otomatisasi. Kunci itu
  * diturunkan dari kedua secret di atas dan bisa disalin dari halaman Asisten.
+ * /api/tick dipanggil Google Apps Script tiap 10 menit: menerima agenda Google Calendar,
+ * mengirim notifikasi push (VAPID) dan mengembalikan email pengingat & item untuk kalender "Life OS".
  */
 
 const NOTION_VERSION = '2025-09-03';
 const COOKIE = 'lo_session';
 const SESSION_DAYS = 30;
 const CACHE_SECONDS = 60;
-const CACHE_KEY = 'https://life-os.internal/data-v3';
+const CACHE_KEY = 'https://life-os.internal/data-v4';
 const DEFAULT_TZ = '+07:00';
 
 const SOURCES = {
@@ -92,7 +94,7 @@ const MAP = {
     status: pv(P['Status']) || '', prioritas: pv(P['Prioritas']) || '',
   }),
   tugas: (P, page) => ({
-    ...base(page), nama: pv(P['Nama']) || '', status: pv(P['Status']) || '', tenggat: day(pv(P['Tenggat'])),
+    ...base(page), nama: pv(P['Nama']) || '', status: pv(P['Status']) || '', tenggat: wib(pv(P['Tenggat'])).d, jam: wib(pv(P['Tenggat'])).jam,
     prioritas: pv(P['Prioritas']) || '', area: pv(P['Area']) || '', proyek: pv(P['Proyek']), fokus: num(pv(P['Fokus (menit)'])) || 0,
     ulangi: pv(P['Ulangi']) || '',
   }),
@@ -387,6 +389,11 @@ async function apiWrite(request, env, path) {
       const page = await notion(env, 'PATCH', `pages/${id}`, { in_trash: false });
       await dropCache();
       return json({ ok: true, row: mapPage(ds, page) });
+    }
+    if (ds === 'tugas' && 'jam' in body) {
+      const jam = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(body.jam || '')) ? String(body.jam) : null;
+      delete body.jam;
+      if (body.tenggat) body.tenggat = jam ? `${String(body.tenggat).slice(0, 10)}T${jam}:00${DEFAULT_TZ}` : String(body.tenggat).slice(0, 10);
     }
     let row;
     if (request.method === 'POST' && parts.length === 1) {
@@ -741,7 +748,7 @@ async function apiIngest(request, env) {
   else { const t = await request.text().catch(() => ''); body = { text: t }; }
   if (!body || typeof body !== 'object') return json({ ok: false, error: 'Isi permintaan tidak terbaca.' }, 400);
 
-  const given = String((request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '') || request.headers.get('X-LifeOS-Key') || body.key || url.searchParams.get('key') || '').trim();
+  const given = String((request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '') || request.headers.get('X-LifeOS-Key') || body.key || '').trim();
   if (!given || !sameBytes(given, await ingestKey(env))) {
     await new Promise((r) => setTimeout(r, 800));
     return json({ ok: false, pesan: '❌ Kunci otomatisasi salah.', error: 'Kunci otomatisasi salah.' }, 401);
@@ -761,6 +768,407 @@ async function apiIngest(request, env) {
     return json({ ok: !n('gagal'), pesan, hasil });
   } catch (e) {
     return json({ ok: false, pesan: '❌ ' + String((e && e.message) || e), error: String((e && e.message) || e) }, 502);
+  }
+}
+
+/* ---------- Sistem: perangkat notifikasi, agenda Google, kunci (database "Sistem Life OS") ---------- */
+
+const SYS_DS = '436c7cef-c495-81bf-a1de-000b703ad6c1';
+const SYS_CHUNK = 1900;
+const SYS_MAX = 24; // Notion hanya mengembalikan 25 potongan teks pertama per properti
+const SYS_LIMIT = SYS_CHUNK * SYS_MAX;
+
+function chunkText(s) {
+  const out = [];
+  let i = 0;
+  while (i < s.length) {
+    let j = Math.min(s.length, i + SYS_CHUNK);
+    if (j < s.length) { const c = s.charCodeAt(j - 1); if (c >= 0xd800 && c <= 0xdbff) j--; }
+    out.push(s.slice(i, j)); i = j;
+  }
+  if (out.length > SYS_MAX) throw new Error('Data sistem terlalu besar.');
+  return out;
+}
+
+function sysRow(page) {
+  const P = page.properties || {};
+  let data = {};
+  try { data = JSON.parse(pv(P['Data']) || '{}') || {}; } catch (e) { data = {}; }
+  return { id: pid(page), nama: pv(P['Nama']) || '', jenis: pv(P['Jenis']) || '', aktif: pv(P['Aktif']) === true, data, dibuat: page.created_time || '', diubah: page.last_edited_time || '' };
+}
+
+async function sysList(env) {
+  const json = await notion(env, 'POST', `data_sources/${SYS_DS}/query`, { page_size: 100, sorts: [{ timestamp: 'created_time', direction: 'ascending' }] });
+  return (json.results || []).filter((p) => p.object === 'page' && !p.in_trash).map(sysRow);
+}
+
+async function sysSave(env, id, row) {
+  const props = {};
+  if (row.nama != null) props['Nama'] = toProp('title', row.nama);
+  if (row.jenis != null) props['Jenis'] = toProp('select', row.jenis);
+  if (row.data != null) props['Data'] = { rich_text: chunkText(JSON.stringify(row.data)).map((c) => ({ type: 'text', text: { content: c } })) };
+  if (row.aktif != null) props['Aktif'] = toProp('checkbox', row.aktif);
+  const page = id
+    ? await notion(env, 'PATCH', `pages/${notionId(id)}`, { properties: props })
+    : await notion(env, 'POST', 'pages', { parent: { type: 'data_source_id', data_source_id: SYS_DS }, properties: props });
+  return sysRow(page);
+}
+
+const sysDrop = (env, id) => notion(env, 'PATCH', `pages/${notionId(id)}`, { in_trash: true });
+
+/* ---------- Web Push (RFC 8030/8291/8292), tanpa layanan berbayar ---------- */
+
+const b64d = (s) => {
+  const t = String(s || '').replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(t + '='.repeat((4 - (t.length % 4)) % 4));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+};
+const cat = (...parts) => {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+};
+
+// Hanya layanan push resmi peramban, supaya server tidak bisa disuruh menghubungi alamat lain.
+const PUSH_HOST = /^(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/i;
+function pushUrlOk(u) {
+  try { const x = new URL(u); return x.protocol === 'https:' && !x.port && !x.username && !x.password && PUSH_HOST.test(x.hostname); }
+  catch (e) { return false; }
+}
+function cleanSub(sub) {
+  if (!sub || typeof sub !== 'object' || !sub.keys) return null;
+  const endpoint = String(sub.endpoint || '');
+  const p256dh = String(sub.keys.p256dh || ''), auth = String(sub.keys.auth || '');
+  if (endpoint.length > 1000 || !pushUrlOk(endpoint)) return null;
+  try { if (b64d(p256dh).length !== 65 || b64d(auth).length !== 16) return null; } catch (e) { return null; }
+  return { endpoint, keys: { p256dh, auth } };
+}
+
+let VAPID = null;
+async function vapid(env, rows) {
+  if (VAPID) return VAPID;
+  rows = rows || await sysList(env);
+  let data = (rows.find((r) => r.jenis === 'Kunci' && r.nama === 'vapid' && r.data && r.data.d) || {}).data;
+  if (!data) {
+    const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    const jwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
+    data = { d: jwk.d, x: jwk.x, y: jwk.y };
+    await sysSave(env, null, { nama: 'vapid', jenis: 'Kunci', data, aktif: true });
+  }
+  const key = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', d: data.d, x: data.x, y: data.y, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  VAPID = { key, pub: b64url(cat(new Uint8Array([4]), b64d(data.x), b64d(data.y))) };
+  return VAPID;
+}
+
+async function hkdf(salt, ikm, info, len) {
+  const k = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, k, len * 8));
+}
+
+async function encryptPush(sub, text) {
+  const ua = b64d(sub.keys.p256dh), auth = b64d(sub.keys.auth);
+  const uaKey = await crypto.subtle.importKey('raw', ua, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', eph.publicKey));
+  const secret = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, eph.privateKey, 256));
+  const ikm = await hkdf(auth, secret, cat(te.encode('WebPush: info\0'), ua, asPub), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(salt, ikm, te.encode('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdf(salt, ikm, te.encode('Content-Encoding: nonce\0'), 12);
+  const aes = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, aes, cat(te.encode(text), new Uint8Array([2]))));
+  const head = new Uint8Array(21);
+  head.set(salt); new DataView(head.buffer).setUint32(16, 4096); head[20] = 65;
+  return cat(head, asPub, ct);
+}
+
+async function vapidHeader(v, endpoint, origin) {
+  const enc = (o) => b64url(te.encode(JSON.stringify(o)));
+  const unsigned = `${enc({ typ: 'JWT', alg: 'ES256' })}.${enc({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: origin })}`;
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, v.key, te.encode(unsigned));
+  return `vapid t=${unsigned}.${b64url(sig)}, k=${v.pub}`;
+}
+
+async function sendPush(v, sub, msg, origin) {
+  if (!pushUrlOk(sub.endpoint)) return { ok: false, gone: true, status: 0 };
+  const body = await encryptPush(sub, JSON.stringify({ title: clip(msg.title, 120), body: clip(msg.body, 400), url: clip(msg.url || '/', 200), tag: clip(msg.k || '', 120) }));
+  const res = await fetch(sub.endpoint, {
+    method: 'POST', body,
+    headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(msg.ttl || 21600), Urgency: msg.urgent ? 'high' : 'normal', Authorization: await vapidHeader(v, sub.endpoint, origin) },
+  });
+  return { ok: res.ok, gone: res.status === 404 || res.status === 410, status: res.status };
+}
+
+/* ---------- Preferensi & pengingat ---------- */
+
+const NOTIF_TYPES = ['pagi', 'acara', 'tugas', 'tagihan', 'malam', 'mingguan'];
+const PREF_PUSH = { pagi: '06:30', malam: '20:30', lead: 15, on: { pagi: true, acara: true, tugas: true, tagihan: true, malam: true, mingguan: true } };
+const PREF_EMAIL = { pagi: '06:30', malam: '20:30', lead: 15, on: { pagi: true, acara: false, tugas: false, tagihan: true, malam: false, mingguan: true } };
+
+function cleanPrefs(p, base) {
+  p = p && typeof p === 'object' ? p : {};
+  const hm = (v, d) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v)) ? String(v) : d);
+  const on = {};
+  for (const t of NOTIF_TYPES) on[t] = p.on && typeof p.on[t] === 'boolean' ? p.on[t] : base.on[t];
+  return { pagi: hm(p.pagi, base.pagi), malam: hm(p.malam, base.malam), lead: [5, 10, 15, 30, 60].includes(Number(p.lead)) ? Number(p.lead) : base.lead, on };
+}
+
+const TZ_MIN = tzMinutes(DEFAULT_TZ);
+const ymdOf = (ms) => { const d = new Date(ms + TZ_MIN * 60000); return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`; };
+const hmOf = (ms) => { const d = new Date(ms + TZ_MIN * 60000); return `${pad2(d.getUTCHours())}.${pad2(d.getUTCMinutes())}`; };
+const addDay = (d, n) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const minOf = (s) => { const [h, m] = String(s).split(':').map(Number); return h * 60 + m; };
+const rupiah = (n) => 'Rp' + String(Math.round(Math.abs(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const sisaOf = (u) => Math.max(0, (Number(u.jumlah) || 0) - (Number(u.terbayar) || 0));
+// Tanggal & jam tugas selalu dibaca dalam WIB, apa pun zona waktu yang dikirim Notion.
+function wib(s) {
+  if (!s) return { d: null, jam: null };
+  if (!/T\d{2}:\d{2}/.test(s)) return { d: String(s).slice(0, 10), jam: null };
+  const t = Date.parse(s);
+  if (!Number.isFinite(t)) return { d: String(s).slice(0, 10), jam: null };
+  return { d: ymdOf(t), jam: hmOf(t).replace('.', ':') };
+}
+const evStart = (e) => (e.a ? Date.parse(`${e.s.slice(0, 10)}T00:00:00${DEFAULT_TZ}`) : Date.parse(e.s));
+
+function reminders(D, events, prefs, nowMs) {
+  const today = ymdOf(nowMs), tmr = addDay(today, 1);
+  const L = new Date(nowMs + TZ_MIN * 60000);
+  const min = L.getUTCHours() * 60 + L.getUTCMinutes(), dow = L.getUTCDay();
+  const pm = minOf(prefs.pagi), mm = minOf(prefs.malam), lead = prefs.lead;
+  const out = [];
+  const open = D.tugas.filter((t) => t.status !== 'Selesai');
+  const dueNow = open.filter((t) => t.tenggat && t.tenggat <= today);
+
+  if (min >= pm && min < pm + 240) {
+    const evToday = events.filter((e) => ymdOf(evStart(e)) === today || (e.a && e.s.slice(0, 10) <= today && (e.e || e.s).slice(0, 10) > today));
+    const timed = evToday.filter((e) => !e.a).sort((a, b) => evStart(a) - evStart(b));
+    const late = dueNow.filter((t) => t.tenggat < today).length;
+    const bills = D.tagihan.filter((b) => b.aktif && b.jatuh_tempo && b.jatuh_tempo <= tmr);
+    const parts = [];
+    if (evToday.length) parts.push(`📅 ${evToday.length} acara${timed[0] ? `, pertama ${hmOf(evStart(timed[0]))} ${clip(timed[0].t, 50)}` : ''}`);
+    if (dueNow.length) parts.push(`✅ ${dueNow.length} tugas${late ? ` (${late} terlambat)` : ''}`);
+    if (bills.length) parts.push(`🧾 ${bills.length} tagihan jatuh tempo ≤ besok`);
+    out.push({ k: `pagi:${today}`, type: 'pagi', title: '☀️ Selamat pagi. Rencana hari ini', body: parts.join(' · ') || 'Hari ini longgar. Pilih 3 prioritas di Agenda.', url: '/#/hariini/rencana' });
+    for (const b of D.tagihan) {
+      if (b.aktif && !b.autodebet && b.jatuh_tempo && b.jatuh_tempo >= today && b.jatuh_tempo <= tmr) out.push({ k: `tagihan:${b.id}:${b.jatuh_tempo}`, type: 'tagihan', title: `🧾 ${clip(b.nama, 60)}${b.jumlah ? ' ' + rupiah(b.jumlah) : ''}`, body: `Jatuh tempo ${b.jatuh_tempo === today ? 'hari ini' : 'besok'}. Tandai lunas di Life OS setelah dibayar.`, url: '/#/finansial/langganan' });
+      if (b.aktif && b.trial && b.trial >= today && b.trial <= addDay(today, 2)) out.push({ k: `trial:${b.id}:${b.trial}`, type: 'tagihan', title: `⏳ Uji coba ${clip(b.nama, 60)} segera berakhir`, body: `Berakhir ${b.trial === today ? 'hari ini' : b.trial === tmr ? 'besok' : 'lusa'}. Batalkan dulu bila tidak dipakai${b.jumlah ? `, supaya tidak tertagih ${rupiah(b.jumlah)}` : ''}.`, url: '/#/finansial/langganan' });
+    }
+    for (const u of D.utang) {
+      if (!u.lunas && u.jatuh_tempo && u.jatuh_tempo >= addDay(today, -3) && u.jatuh_tempo <= tmr) out.push({ k: `utang:${u.id}:${u.jatuh_tempo}`, type: 'tagihan', title: u.arah === 'Utang' ? `🤝 Bayar ${clip(u.nama, 40)} ${rupiah(sisaOf(u))}` : `🤝 Tagih ${clip(u.nama, 40)} ${rupiah(sisaOf(u))}`, body: u.jatuh_tempo < today ? 'Sudah lewat janji.' : `Janjinya ${u.jatuh_tempo === today ? 'hari ini' : 'besok'}.`, url: '/#/finansial/utang' });
+    }
+  }
+
+  for (const e of events) {
+    if (e.a) continue;
+    const st = evStart(e), diff = (st - nowMs) / 60000;
+    if (diff > -3 && diff <= lead) out.push({ k: `acara:${e.id}:${e.s}`, type: 'acara', urgent: true, ttl: 1800, title: `📅 ${hmOf(st)} · ${clip(e.t, 80)}`, body: `${diff < 1 ? 'Mulai sekarang' : `${Math.round(diff)} menit lagi`}${e.l ? ' · ' + clip(e.l, 80) : ''}`, url: '/#/hariini/kalender' });
+  }
+  for (const t of open) {
+    if (t.tenggat !== today || !t.jam) continue;
+    const st = Date.parse(`${today}T${t.jam}:00${DEFAULT_TZ}`), diff = (st - nowMs) / 60000;
+    if (diff > -3 && diff <= lead) out.push({ k: `tugas:${t.id}:${today}T${t.jam}`, type: 'tugas', urgent: true, ttl: 1800, title: `⏰ ${clip(t.nama, 90)}`, body: `Jam ${t.jam}${t.prioritas === 'Tinggi' ? ' · prioritas tinggi' : ''}`, url: '/#/hariini/rencana' });
+  }
+  if (min >= mm && min < mm + 180) {
+    const noTrx = !D.trx.some((x) => x.tanggal === today);
+    const left = open.filter((t) => t.tenggat === today).length;
+    if (noTrx || left) out.push({ k: `malam:${today}`, type: 'malam', title: '🌙 Tutup hari', body: [noTrx ? 'Belum ada catatan uang hari ini.' : '', left ? `${left} tugas hari ini belum selesai.` : ''].filter(Boolean).join(' '), url: noTrx ? '/?catat=Pengeluaran#/beranda' : '/#/hariini/tutup' });
+  }
+  if (dow === 0 && min >= 19 * 60 && min < 23 * 60) out.push({ k: `mingguan:${today}`, type: 'mingguan', title: '🗓️ Waktunya review mingguan', body: 'Lihat yang selesai, uang minggu ini, dan 3 prioritas minggu depan.', url: '/#/asisten/review' });
+  return out;
+}
+
+// Item Life OS yang dicerminkan ke kalender Google "Life OS" oleh Apps Script.
+function mirrorItems(D, today, origin) {
+  const from = addDay(today, -7), to = addDay(today, 60);
+  const inW = (d) => d && d >= from && d <= to;
+  const out = [];
+  const add = (id, t, d, jam, hash) => out.push({ id, t: clip(t, 200), d, jam: jam || null, ket: `Dari Life OS · ${origin}/${hash}` });
+  for (const t of D.tugas) if (t.status !== 'Selesai' && inW(t.tenggat)) add(`tugas:${t.id}`, `✅ ${t.nama}`, t.tenggat, t.jam, '#/pekerjaan/todo');
+  for (const b of D.tagihan) {
+    if (b.aktif && inW(b.jatuh_tempo)) add(`tagihan:${b.id}`, `🧾 ${b.nama}${b.jumlah ? ' ' + rupiah(b.jumlah) : ''}`, b.jatuh_tempo, null, '#/finansial/langganan');
+    if (b.aktif && inW(b.trial)) add(`trial:${b.id}`, `⏳ Uji coba ${b.nama} berakhir`, b.trial, null, '#/finansial/langganan');
+  }
+  for (const u of D.utang) if (!u.lunas && inW(u.jatuh_tempo)) add(`utang:${u.id}`, `🤝 ${u.arah === 'Utang' ? 'Bayar' : 'Tagih'} ${u.nama} ${rupiah(sisaOf(u))}`, u.jatuh_tempo, null, '#/finansial/utang');
+  for (const k of D.konten) if (k.status !== 'Tayang' && inW(k.tayang)) add(`konten:${k.id}`, `🎬 ${k.nama}`, k.tayang, null, '#/pekerjaan/konten');
+  for (const p of D.proyek) if (p.status !== 'Selesai' && inW(p.tenggat)) add(`proyek:${p.id}`, `⚑ ${p.nama}`, p.tenggat, null, '#/pekerjaan/proyek');
+  return out.slice(0, 300);
+}
+
+// Agenda Google dari Apps Script, dipadatkan supaya muat di satu baris Notion.
+function cleanEvents(list, cals, today) {
+  const from = addDay(today, -7), to = addDay(today, 62);
+  const ev = [];
+  for (const e of Array.isArray(list) ? list.slice(0, 1500) : []) {
+    if (!e || typeof e !== 'object') continue;
+    const s = String(e.s || ''), en = String(e.e || s);
+    if (!Number.isFinite(Date.parse(s.length === 10 ? s + 'T00:00:00Z' : s))) continue;
+    const a = !!e.a || s.length === 10;
+    const day0 = a ? s.slice(0, 10) : ymdOf(Date.parse(s));
+    if (day0 > to || (a ? en.slice(0, 10) : ymdOf(Date.parse(en) || Date.parse(s))) < from) continue;
+    ev.push({ id: clip(e.id, 120), t: clip(e.t || '(tanpa judul)', 140), s: clip(s, 40), e: clip(en, 40), a, c: Math.max(0, Math.min(29, Number(e.c) || 0)), l: clip(e.l || '', 80) });
+  }
+  const names = (Array.isArray(cals) ? cals : []).slice(0, 30).map((c) => clip(c, 60));
+  // Bila terlalu banyak, simpan yang paling dekat dengan hari ini.
+  const now = Date.now();
+  ev.sort((x, y) => Math.abs(evStart(x) - now) - Math.abs(evStart(y) - now));
+  let size = JSON.stringify(names).length + 40;
+  const keep = [];
+  for (const e of ev) { size += JSON.stringify(e).length + 1; if (size > SYS_LIMIT - 600) break; keep.push(e); }
+  keep.sort((x, y) => evStart(x) - evStart(y));
+  const out = { cals: names, ev: keep };
+  return out;
+}
+
+async function tickData(env, today) {
+  const yest = addDay(today, -1);
+  const q = async (id, extra) => { try { return (await queryNotion(env, id, extra)).rows; } catch (e) { return []; } };
+  const [tugas, tagihan, utang, trx, konten, proyek] = await Promise.all([
+    q('tugas', { filter: { property: 'Status', status: { does_not_equal: 'Selesai' } } }),
+    q('tagihan', { filter: { property: 'Aktif', checkbox: { equals: true } } }),
+    q('utang', { filter: { property: 'Lunas', checkbox: { equals: false } } }),
+    q('trx', { pages: 1, size: 100, filter: { property: 'Tanggal', date: { on_or_after: yest } } }),
+    q('konten', { pages: 1 }),
+    q('proyek'),
+  ]);
+  return { tugas, tagihan, utang, trx, konten, proyek };
+}
+
+function pruneSent(sent, nowMs) {
+  const out = {};
+  for (const [k, t] of Object.entries(sent || {})) if (nowMs - Number(t) * 60000 < 4 * 86400000) out[k] = t;
+  return out;
+}
+
+async function apiTick(request, env) {
+  if (request.method !== 'POST') return json({ ok: false, error: 'Gunakan POST.' }, 405);
+  if (!env.NOTION_TOKEN) return json({ ok: false, error: 'Server belum siap.' }, 503);
+  const given = String((request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')).trim();
+  if (!given || !sameBytes(given, await ingestKey(env))) {
+    await new Promise((r) => setTimeout(r, 800));
+    return json({ ok: false, error: 'Kunci otomatisasi salah.' }, 401);
+  }
+  const body = await request.json().catch(() => ({})) || {};
+  const origin = new URL(request.url).origin;
+  const nowMs = Date.now(), nowMin = Math.floor(nowMs / 60000), today = ymdOf(nowMs);
+  try {
+    const rows = await sysList(env);
+    // 1) Agenda Google
+    let gRow = rows.find((r) => r.jenis === 'Agenda Google');
+    let gData = gRow ? gRow.data : { cals: [], ev: [] };
+    if (Array.isArray(body.events)) {
+      const fresh = cleanEvents(body.events, body.cals, today);
+      const h = await sha(JSON.stringify(fresh));
+      if (!gRow || gRow.data.h !== h) {
+        gData = { ...fresh, h };
+        gRow = await sysSave(env, gRow && gRow.id, { nama: 'Google Calendar', jenis: 'Agenda Google', data: gData, aktif: true });
+      }
+    }
+    // 2) Pengingat untuk tiap perangkat (dan email bila diminta)
+    const D = await tickData(env, today);
+    let devices = rows.filter((r) => r.jenis === 'Perangkat' && r.aktif && r.data && r.data.endpoint);
+    if (body.email === true && !devices.some((d) => d.data.endpoint === 'email')) {
+      devices.push(await sysSave(env, null, { nama: 'Email (Gmail)', jenis: 'Perangkat', aktif: true, data: { endpoint: 'email', label: 'Email (Gmail)', prefs: PREF_EMAIL, sent: {} } }));
+    }
+    const email = [];
+    let sent = 0, failed = 0;
+    let v = null;
+    for (const d of devices) {
+      const isMail = d.data.endpoint === 'email';
+      if (isMail && body.email !== true) continue;
+      const prefs = cleanPrefs(d.data.prefs, isMail ? PREF_EMAIL : PREF_PUSH);
+      const log = pruneSent(d.data.sent, nowMs);
+      const due = reminders(D, gData.ev || [], prefs, nowMs).filter((n) => prefs.on[n.type] && !log[n.k]).slice(0, 5);
+      let changed = Object.keys(log).length !== Object.keys(d.data.sent || {}).length, gone = false, err = null;
+      for (const n of due) {
+        if (isMail) { email.push({ title: n.title, body: n.body, url: origin + n.url }); log[n.k] = nowMin; changed = true; continue; }
+        try {
+          v = v || await vapid(env, rows);
+          const r = await sendPush(v, d.data, n, origin);
+          if (r.ok) { log[n.k] = nowMin; sent++; changed = true; }
+          else if (r.gone || r.status === 401 || r.status === 403) { gone = true; err = `Ditolak layanan push (${r.status})`; break; }
+          else { failed++; err = `Layanan push menjawab ${r.status}`; }
+        } catch (e) { failed++; err = String((e && e.message) || e); }
+      }
+      if (changed || gone || err !== (d.data.err || null)) {
+        await sysSave(env, d.id, { aktif: !gone, data: { ...d.data, prefs, sent: log, err } });
+      }
+    }
+    // 3) Status jembatan
+    const stRow = rows.find((r) => r.jenis === 'Status' && r.nama === 'Jembatan Google');
+    const status = { last: new Date(nowMs).toISOString(), versi: clip(body.versi || '', 20), kalender: Array.isArray(body.events), email: body.email === true, nEv: (gData.ev || []).length, sent };
+    await sysSave(env, stRow && stRow.id, { nama: 'Jembatan Google', jenis: 'Status', data: status, aktif: true });
+    return json({ ok: true, pesan: `${sent} notifikasi terkirim${failed ? `, ${failed} gagal` : ''}${email.length ? `, ${email.length} email` : ''}.`, terkirim: sent, email, mirror: body.mirror === false ? [] : mirrorItems(D, today, origin) });
+  } catch (e) {
+    return json({ ok: false, error: String((e && e.message) || e) }, 502);
+  }
+}
+
+/* ---------- API notifikasi & agenda untuk halaman (butuh login) ---------- */
+
+function sameSite(request) {
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== new URL(request.url).origin) return json({ ok: false, error: 'Asal permintaan ditolak.' }, 403);
+  if (request.headers.get('X-LifeOS') !== '1') return json({ ok: false, error: 'Permintaan tidak dikenal.' }, 400);
+  return null;
+}
+
+const deviceView = (d, me) => ({ id: d.id, label: d.data.label || d.nama, email: d.data.endpoint === 'email', aktif: d.aktif, me: !!me && d.data.endpoint === me, prefs: cleanPrefs(d.data.prefs, d.data.endpoint === 'email' ? PREF_EMAIL : PREF_PUSH), err: d.data.err || null, diubah: d.diubah });
+
+async function apiPush(request, env, path) {
+  const bad = sameSite(request); if (bad) return bad;
+  const origin = new URL(request.url).origin;
+  try {
+    if (path === '/api/agenda' && request.method === 'GET') {
+      const rows = await sysList(env);
+      const g = rows.find((r) => r.jenis === 'Agenda Google');
+      const st = rows.find((r) => r.jenis === 'Status' && r.nama === 'Jembatan Google');
+      return json({ ok: true, cals: g ? g.data.cals || [] : [], ev: g ? g.data.ev || [] : [], diubah: g ? g.diubah : null, jembatan: st ? st.data : null });
+    }
+    if (request.method !== 'POST') return json({ ok: false, error: 'Metode tidak didukung.' }, 405);
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') return json({ ok: false, error: 'Isi permintaan harus JSON.' }, 400);
+    const rows = await sysList(env);
+    const devs = rows.filter((r) => r.jenis === 'Perangkat');
+    const me = typeof body.endpoint === 'string' ? body.endpoint : null;
+    const mine = (id) => devs.find((d) => d.id === String(id || '').replace(/-/g, ''));
+
+    if (path === '/api/push/status') {
+      const st = rows.find((r) => r.jenis === 'Status' && r.nama === 'Jembatan Google');
+      const v = await vapid(env, rows);
+      return json({ ok: true, pub: v.pub, perangkat: devs.map((d) => deviceView(d, me)), jembatan: st ? st.data : null });
+    }
+    if (path === '/api/push/daftar') {
+      const sub = cleanSub(body.sub);
+      if (!sub) return json({ ok: false, error: 'Langganan notifikasi tidak valid.' }, 400);
+      const old = devs.find((d) => d.data.endpoint === sub.endpoint);
+      const label = clip(String(body.label || 'Perangkat').replace(/[\u0000-\u001f]/g, ''), 60);
+      const prefs = cleanPrefs(old ? old.data.prefs : body.prefs, PREF_PUSH);
+      const row = await sysSave(env, old && old.id, { nama: label, jenis: 'Perangkat', aktif: true, data: { ...sub, label, prefs, sent: old ? old.data.sent || {} : {}, err: null } });
+      return json({ ok: true, perangkat: deviceView(row, sub.endpoint) });
+    }
+    if (path === '/api/push/pengaturan') {
+      const d = mine(body.id); if (!d) return json({ ok: false, error: 'Perangkat tidak ditemukan.' }, 404);
+      const prefs = cleanPrefs(body.prefs, d.data.endpoint === 'email' ? PREF_EMAIL : PREF_PUSH);
+      const row = await sysSave(env, d.id, { data: { ...d.data, prefs } });
+      return json({ ok: true, perangkat: deviceView(row, me) });
+    }
+    if (path === '/api/push/hapus') {
+      const d = mine(body.id); if (!d) return json({ ok: false, error: 'Perangkat tidak ditemukan.' }, 404);
+      await sysDrop(env, d.id);
+      return json({ ok: true });
+    }
+    if (path === '/api/push/tes') {
+      const d = mine(body.id); if (!d || d.data.endpoint === 'email') return json({ ok: false, error: 'Perangkat tidak ditemukan.' }, 404);
+      const r = await sendPush(await vapid(env, rows), d.data, { k: 'tes', title: '🔔 Notifikasi Life OS aktif', body: 'Begini tampilannya. Pengingat berikutnya datang otomatis.', url: '/#/pengaturan/notifikasi', urgent: true }, origin);
+      if (!r.ok) {
+        if (r.gone || r.status === 401 || r.status === 403) await sysSave(env, d.id, { aktif: false, data: { ...d.data, err: `Ditolak layanan push (${r.status})` } });
+        return json({ ok: false, error: `Layanan push menolak (${r.status}). Matikan lalu aktifkan lagi notifikasi di perangkat ini.` }, 502);
+      }
+      return json({ ok: true });
+    }
+    return json({ ok: false, error: 'Tidak dikenal.' }, 404);
+  } catch (e) {
+    return json({ ok: false, error: String((e && e.message) || e) }, e && e.status === 404 ? 503 : 502);
   }
 }
 
@@ -794,11 +1202,32 @@ async function passwordOk(env, given) {
   return sameBytes(await sign(env, `pw:${given}`), await sign(env, `pw:${env.SITE_PASSWORD}`));
 }
 
+// Rem tebak-tebakan password: setelah 5 kali salah dari IP yang sama, IP itu ditahan 15 menit.
+const FAILS = new Map();
+const FAIL_MAX = 5, FAIL_WIN = 15 * 60000;
+function failState(ip, now) {
+  const f = FAILS.get(ip);
+  if (!f || now - f.t > FAIL_WIN) return { n: 0, t: now };
+  return f;
+}
+function noteFail(ip, now) {
+  if (FAILS.size > 5000) FAILS.clear();
+  const f = failState(ip, now); FAILS.set(ip, { n: f.n + 1, t: f.n ? f.t : now });
+}
+
 async function handleLogin(request, env) {
   if (request.method === 'POST') {
-    const form = await request.formData().catch(() => null);
-    const given = form ? String(form.get('password') || '') : '';
+    const ip = request.headers.get('CF-Connecting-IP') || 'lokal';
+    const now = Date.now();
+    if (failState(ip, now).n >= FAIL_MAX) {
+      await new Promise((r) => setTimeout(r, 1200));
+      return html(loginPage('Terlalu banyak percobaan salah. Tunggu 15 menit lalu coba lagi.'), 429);
+    }
+    const len = Number(request.headers.get('Content-Length') || 0);
+    const form = len > 4096 ? null : await request.formData().catch(() => null);
+    const given = form ? String(form.get('password') || '').slice(0, 256) : '';
     if (given && await passwordOk(env, given)) {
+      FAILS.delete(ip);
       const exp = Date.now() + SESSION_DAYS * 86400000;
       const value = `${exp}.${await sign(env, `session:${exp}`)}`;
       return withSecurity(new Response(null, {
@@ -806,6 +1235,7 @@ async function handleLogin(request, env) {
         headers: { Location: '/', 'Set-Cookie': `${COOKIE}=${encodeURIComponent(value)}; Path=/; Max-Age=${SESSION_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax` },
       }));
     }
+    noteFail(ip, now);
     await new Promise((r) => setTimeout(r, 1200));
     return html(loginPage('Password salah. Coba lagi.'), 401);
   }
@@ -813,7 +1243,9 @@ async function handleLogin(request, env) {
   return html(loginPage(''));
 }
 
-function logout() {
+function logout(request) {
+  const site = request.headers.get('Sec-Fetch-Site');
+  if (site && site !== 'same-origin' && site !== 'none') return withSecurity(Response.redirect(new URL('/', request.url).toString(), 303));
   return withSecurity(new Response(null, {
     status: 303,
     headers: { Location: '/login', 'Set-Cookie': `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax` },
@@ -829,8 +1261,20 @@ function withSecurity(res) {
   r.headers.set('X-Content-Type-Options', 'nosniff');
   r.headers.set('Referrer-Policy', 'no-referrer');
   r.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  r.headers.set('Permissions-Policy', 'camera=(), geolocation=(), payment=(), usb=(), microphone=(self)');
+  r.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  if ((r.headers.get('Content-Type') || '').includes('text/html')) r.headers.set('Content-Security-Policy', CSP);
+  r.headers.delete('Access-Control-Allow-Origin');
   return r;
 }
+// Hanya skrip milik situs sendiri (plus satu skrip tema inline yang di-hash). Mencegah skrip asing berjalan
+// walau ada teks berbahaya yang lolos dari Notion/Google.
+const CSP = [
+  "default-src 'self'", "script-src 'self' 'sha256-ICWGkYKqtD2plg+ZP5rIvMWMYcQW4586cj71+AwQojM='",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' data: blob:", "connect-src 'self'", "worker-src 'self'", "manifest-src 'self'",
+  "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+].join('; ');
 function json(data, status = 200, raw = false) {
   return withSecurity(new Response(raw ? data : JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } }));
 }
@@ -877,7 +1321,7 @@ function notConfigured() {
 /* ---------- Pintu masuk ---------- */
 
 // Ikon & manifest boleh dibaca tanpa login (dipakai iPhone saat "Tambah ke Layar Utama").
-const PUBLIC = new Set(['/apple-touch-icon.png', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest', '/favicon.ico']);
+const PUBLIC = new Set(['/sw.js', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest', '/favicon.ico']);
 
 export default {
   async fetch(request, env, ctx) {
@@ -886,8 +1330,9 @@ export default {
     const path = url.pathname;
 
     if (path === '/login') return handleLogin(request, env);
-    if (path === '/logout') return logout();
+    if (path === '/logout') return logout(request);
     if (path === '/api/ingest') return apiIngest(request, env);
+    if (path === '/api/tick') return apiTick(request, env);
     if (PUBLIC.has(path)) return withSecurity(await env.ASSETS.fetch(request));
 
     if (!(await validSession(request, env))) {
@@ -895,9 +1340,11 @@ export default {
       return withSecurity(Response.redirect(new URL('/login', request.url).toString(), 303));
     }
 
+    if (path === '/api/data' || path === '/api/delta' || path === '/api/kunci') { const bad = sameSite(request); if (bad) return bad; }
     if (path === '/api/data') return apiData(request, env, ctx);
     if (path === '/api/delta') return apiDelta(request, env);
     if (path === '/api/kunci') return json({ ok: true, kunci: await ingestKey(env), url: `${url.origin}/api/ingest` });
+    if (path.startsWith('/api/push/') || path === '/api/agenda') return apiPush(request, env, path);
     if (path.startsWith('/api/')) return apiWrite(request, env, path);
     if (path.startsWith('/_worker')) return withSecurity(new Response('Not found', { status: 404 }));
 

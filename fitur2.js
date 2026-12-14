@@ -457,7 +457,7 @@ function ptPreview() {
 }
 function openPatungan() {
   closeCmdk();
-  openSheet('Patungan', `<form class="form" id="pt-form" onsubmit="return false">
+  openSheet('Patungan', `<form class="form" id="pt-form">
     <div class="grid2"><label class="field"><span>Untuk apa</span><input class="input" name="ket" placeholder="mis. Makan malam di Solaria" autocomplete="off"></label>
       <label class="field"><span>Total yang saya bayar</span><div class="money"><input class="input" name="total" inputmode="numeric" placeholder="0" autocomplete="off"></div></label></div>
     <label class="field" style="margin-top:12px"><span>Peserta lain (satu per baris; tulis nominal bila bagiannya beda, mis. “Budi 45rb”)</span><textarea class="textarea" name="peserta" rows="4" placeholder="Budi&#10;Sari&#10;Dimas 50rb"></textarea></label>
@@ -473,7 +473,7 @@ document.addEventListener('change', (ev) => { if (ev.target.closest && ev.target
 // Bayar / terima cicilan
 function openDebtPay(u) {
   const out = u.arah === 'Utang';
-  openSheet(`${out ? 'Bayar utang ke' : 'Terima pembayaran dari'} ${u.nama}`, `<form class="form" id="dp-form" onsubmit="return false">
+  openSheet(`${out ? 'Bayar utang ke' : 'Terima pembayaran dari'} ${u.nama}`, `<form class="form" id="dp-form">
     <div class="field"><span>Jumlah (sisa ${rp(sisaUtang(u))})</span><div class="money"><input class="input" name="jumlah" inputmode="numeric" value="${nf.format(sisaUtang(u))}"></div></div>
     <div class="grid2" style="margin-top:12px"><label class="field"><span>${out ? 'Dibayar dari' : 'Masuk ke'} dompet</span><select class="select" name="dompet">${opts(rel('dompet'), '', '— Jangan ubah saldo —')}</select></label>
       <label class="field"><span>Tanggal</span><input class="input" type="date" name="tanggal" value="${today()}"></label></div>
@@ -702,7 +702,7 @@ Object.assign(ACT, {
   patungan: () => openPatungan(),
   'nw-snap': () => snapNw(),
   'ekspor-json': () => { closeCmdk(); download(`lifeos-cadangan-${today()}.json`, JSON.stringify({ dibuat: new Date().toISOString(), sumber: 'Life OS (Notion)', data: S.data }, null, 1), 'application/json'); toast('Cadangan diunduh ✓'); },
-  'tanya-cmd': (el) => { closeCmdk(); tanyaAsk(el.dataset.text); if (route().r === 'tanya') render(); else location.hash = '#/tanya'; },
+  'tanya-cmd': (el) => { closeCmdk(); tanyaAsk(el.dataset.text); if (route().key === 'asisten/tanya') render(); else location.hash = '#/asisten/tanya'; },
   'fokus-task': (el) => { fkStart(el.dataset.id, 25); toast('Fokus 25 menit dimulai'); location.hash = '#/hariini/fokus'; },
 });
 Object.assign(window.PAGE_ACT, {

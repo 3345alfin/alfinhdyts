@@ -358,7 +358,7 @@ function kalItems(from, to, hide) {
   return map;
 }
 PAGES.kalender = {
-  title: 'Kalender', sub: 'Tugas, tagihan, jadwal tayang, dan uang dalam satu tampilan. Seret untuk menjadwal ulang.',
+  title: 'Kalender', sub: 'Google Calendar, tugas, tagihan, jadwal tayang, dan uang dalam satu tampilan. Seret untuk menjadwal ulang.',
   render() {
     const st = VS('kal', { m: thisMonth(), sel: today(), hide: [] });
     const now = today();
@@ -375,7 +375,7 @@ PAGES.kalender = {
       const d = addDays(start, i), its = items.get(d) || [], mo = money.get(d);
       cells += `<div class="cal-cell ${d.slice(0, 7) !== st.m ? 'other' : ''} ${d === now ? 'today' : ''} ${d === st.sel ? 'sel' : ''}" data-drop="date" data-v="${d}" data-act="kal-day" data-d="${d}">
         <div class="cal-d"><b>${Number(d.slice(8))}</b>${mo ? `<span class="${mo.i > mo.o ? 'in' : 'out'}">${mo.i > mo.o ? '+' + rps(mo.i) : '−' + rps(mo.o).replace('−', '')}</span>` : ''}</div>
-        <div class="cal-items">${its.slice(0, 3).map((x) => `<span class="cal-chip ${x.cls}" ${x.drag ? `draggable="true" data-drag="${x.ds}"` : ''} data-act="edit" data-ds="${x.ds}" data-id="${x.id}" title="${esc(x.t)}">${esc(x.t)}</span>`).join('')}${its.length > 3 ? `<span class="cal-more">+${its.length - 3} lagi</span>` : ''}</div>
+        <div class="cal-items">${its.slice(0, 3).map((x) => `<span class="cal-chip ${x.cls}" ${x.drag ? `draggable="true" data-drag="${x.ds}"` : ''} data-act="${x.act || 'edit'}" data-ds="${x.ds}" data-id="${x.id}" title="${esc(x.t)}">${esc(x.t)}</span>`).join('')}${its.length > 3 ? `<span class="cal-more">+${its.length - 3} lagi</span>` : ''}</div>
         ${its.length ? `<div class="cal-dots">${its.slice(0, 4).map((x) => `<i class="${x.cls}"></i>`).join('')}</div>` : ''}</div>`;
     }
     // panel hari terpilih
@@ -397,7 +397,7 @@ PAGES.kalender = {
           <button type="button" data-act="new" data-ds="trx" data-preset='${esc(JSON.stringify({ jenis: 'Pengeluaran', tanggal: sd }))}'><span class="qi out">${icon('wallet')}</span>Transaksi</button>
           <button type="button" data-act="new" data-ds="konten" data-preset='${esc(JSON.stringify({ tayang: sd }))}'><span class="qi info">${icon('video')}</span>Konten</button></div>
         ${dayTasks.length ? `<div class="day-h"><span>Tugas</span></div><ul class="list">${dayTasks.map((t) => taskRow(t)).join('')}</ul>` : ''}
-        ${other.length ? `<div class="day-h"><span>Jadwal</span></div><ul class="list">${other.map((x) => `<li class="row click" data-act="edit" data-ds="${x.ds}" data-id="${x.id}"><span class="cal-chip ${x.cls}" style="flex:none;width:10px;height:10px;padding:0;border-radius:50%"></span><div class="main-t"><div class="t">${esc(x.t)}</div><div class="s">${{ tagihan: x.cls.includes('ghost') ? 'Tagihan (perkiraan berikutnya)' : 'Tagihan jatuh tempo', konten: 'Jadwal tayang', proyek: 'Tenggat proyek' }[x.ds] || ''}</div></div></li>`).join('')}</ul>` : ''}
+        ${other.length ? `<div class="day-h"><span>Jadwal</span></div><ul class="list">${other.map((x) => `<li class="row click" data-act="${x.act || 'edit'}" data-ds="${x.ds}" data-id="${x.id}"><span class="cal-chip ${x.cls}" style="flex:none;width:10px;height:10px;padding:0;border-radius:50%"></span><div class="main-t"><div class="t">${esc(x.t)}</div><div class="s">${{ tagihan: x.cls.includes('ghost') ? 'Tagihan (perkiraan berikutnya)' : 'Tagihan jatuh tempo', konten: 'Jadwal tayang', proyek: 'Tenggat proyek', gcal: 'Google Calendar', utang: 'Janji utang / piutang' }[x.ds] || ''}</div></div></li>`).join('')}</ul>` : ''}
         ${sTrx.length ? `<div class="day-h"><span>Transaksi</span><span class="out">${rp(-sum(sTrx.filter((t) => t.jenis === 'Pengeluaran'), (t) => t.jumlah))}</span></div><ul class="list">${sTrx.map((t) => trxRow(t)).join('')}</ul>` : ''}
         ${!dayTasks.length && !other.length && !sTrx.length ? emptyState('calendar', 'Tanggal ini kosong', 'Tambahkan tugas, transaksi, atau jadwal tayang dengan tombol di atas.') : ''}
       </section></div>`;
