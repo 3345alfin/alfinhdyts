@@ -101,11 +101,11 @@ async function queryNotion(env, id) {
     if (cursor) body.start_cursor = cursor;
     const res = await fetch(`${base}/v1/data_sources/${src.ds}/query`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${env.NOTION_TOKEN}`, 'Notion-Version': NOTION_VERSION, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${notionToken(env)}`, 'Notion-Version': NOTION_VERSION, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json.message || `Notion menjawab ${res.status}`);
+    if (!res.ok) throw new Error((json.message || `Notion menjawab ${res.status}`) + (res.status === 401 ? ' ' + tokenHint(env) : ''));
     for (const page of json.results || []) {
       if (page.object === 'page' && !page.in_trash) rows.push(MAP[id](page.properties || {}, page));
     }
@@ -114,6 +114,18 @@ async function queryNotion(env, id) {
     cursor = json.next_cursor;
   }
   return { rows, truncated };
+}
+
+function notionToken(env) {
+  return String(env.NOTION_TOKEN || '').trim().replace(/^["']+|["']+$/g, '').replace(/^Bearer\s+/i, '').trim();
+}
+
+// Describes the stored token's shape (never its value) so a wrong paste is easy to spot.
+function tokenHint(env) {
+  const raw = String(env.NOTION_TOKEN || '');
+  const t = notionToken(env);
+  const kind = t.startsWith('ntn_') ? 'diawali ntn_' : t.startsWith('secret_') ? 'diawali secret_' : 'TIDAK diawali ntn_ (kemungkinan yang tersalin bukan token)';
+  return `[Token tersimpan ${kind}, ${t.length} karakter${raw !== t ? '; spasi/kutip di tepi sudah dibuang' : ''}.]`;
 }
 
 async function loadAll(env) {
